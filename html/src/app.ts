@@ -176,7 +176,9 @@ async function onSolve() {
   try {
     const r = await solve(problem.cnf);
     const box = $("solution");
-    box.replaceChildren(stat("result", r.status === "UNKNOWN" ? "time limit" : r.status), stat("time", fmtMs(r.ms)));
+    const tiles = el("div", "stats");
+    tiles.append(stat("result", r.status === "UNKNOWN" ? "time limit" : r.status), stat("time", fmtMs(r.ms)));
+    box.replaceChildren(tiles);
     if (r.status === "SAT" && problem.vars) {
       const found = stateOf(r.models[0], problem.vars);
       box.append(el("h3", "", "Recovered state"), stateTable(found, problem.truth));
