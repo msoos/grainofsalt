@@ -127,7 +127,7 @@ uint Variables::add_cutxor(const vector<Lit>& lits)
 {
     assert(!frozen);
     
-    cutxors[lits] = next_available_var++;
+    cutxors.insert(std::make_pair(lits, next_available_var++));
     return next_available_var-1;
 }
 
@@ -156,7 +156,7 @@ const map<ExtendedMonomial, Var>& Variables::get_extmonos() const
     return extmonos;
 }
 
-const map<vector<Lit>, Var>& Variables::get_cutxors() const
+const multimap<vector<Lit>, Var>& Variables::get_cutxors() const
 {
     return cutxors;
 }

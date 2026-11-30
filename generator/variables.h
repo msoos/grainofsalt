@@ -20,6 +20,7 @@
 
 using std::vector;
 using std::map;
+using std::multimap;
 using std::string;
 
 /**
@@ -115,7 +116,7 @@ public:
     DataElement get_type_from_var(const uint var) const;
     
     const map<ExtendedMonomial, Var>& get_extmonos() const;
-    const map<vector<Lit>, Var>& get_cutxors() const;
+    const multimap<vector<Lit>, Var>& get_cutxors() const;
     
     /**
     @brief Returns whether the variable is internal or not
@@ -150,7 +151,7 @@ private:
     
     map<ExtendedElement, VarArrayData> arrays; ///<Variable arrays are stored here
     map<ExtendedMonomial, Var> extmonos; ///<Extended monomials are stored here
-    map<vector<Lit>, Var> cutxors; ///<Cutted xors are stored here
+    multimap<vector<Lit>, Var> cutxors; ///<Cutted xors are stored here; the same lits can be cut more than once
     uint next_available_var; ///<Stores the next available (i.e. non-allocated) variable number. This variable will be allocated next.
     uint last_noninternal_var; ///<Stores the last variable number that was non-internal. This variable has been allocated.
     

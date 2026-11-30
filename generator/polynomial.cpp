@@ -22,7 +22,7 @@
 //#define VERBOSE_DEBUG_MULTMONO
 //#define INVERSION_HACKS
 
-__thread Monomial* Polynomial::mixedMonos = NULL;
+thread_local vector<Monomial> Polynomial::mixedMonos;
 __thread list<Monomial>* Polynomial::monoList = NULL;
 uint Polynomial::num_deleted_monomials = 0;
 uint Polynomial::num_deleted_monomials_deg = 0;
@@ -33,13 +33,12 @@ uint Polynomial::num_deleted_monomials_deg = 0;
 
 void Polynomial::init_temps()
 {
-    mixedMonos = cpd.get_free_mixedMonos();
     monoList = new list<Monomial>;
 }
 
 void Polynomial::delete_temps()
 {
-    cpd.return_mixedMonos(mixedMonos);
+    vector<Monomial>().swap(mixedMonos);
     delete monoList;
 }
 
@@ -169,6 +168,8 @@ Polynomial& Polynomial::operator*=(const Monomial& b)
     cout << "multiplying by:" << b << endl;
 #endif
 #endif
+    if (mixedMonos.size() < monos.size() + 1)
+        mixedMonos.resize(monos.size() + 1);
     uint num_mixed = 0;
     list<Monomial>::iterator splice_from, splice_to;
     splice_from  = splice_to = monos.begin();
@@ -178,7 +179,6 @@ Polynomial& Polynomial::operator*=(const Monomial& b)
             if (splice_from != splice_to)
                 orderedList.splice(orderedList.end(), monos, splice_from, splice_to);
             mixedMonos[num_mixed++].setmult(*ptra,  b);
-            assert(num_mixed < maxMonos);
             ptra++;
             splice_from = splice_to = ptra;
         } else {
@@ -213,7 +213,7 @@ Polynomial& Polynomial::operator*=(const Monomial& b)
         monos.push_back(Monomial()); //just to make space
         inverted ^= true;
     }
-    std::sort(mixedMonos, mixedMonos + num_mixed);
+    std::sort(mixedMonos.begin(), mixedMonos.begin() + num_mixed);
 
 #ifdef DEBUG
     assert(monos.size() == num_mixed);

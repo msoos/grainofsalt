@@ -2,3 +2,4 @@
 /Presentation-Tools
 /build
 .cache
+fuzz-failures

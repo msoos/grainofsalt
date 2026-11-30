@@ -56,25 +56,6 @@ CipherDesc::CipherDesc() :
 {
 }
 
-Monomial* CipherDesc::get_free_mixedMonos()
-{
-    //boost::mutex::scoped_lock scoped_lock(mixedMonosStack_mutex);
-    if (mixedMonosStack.empty()) {
-        return new Monomial[Polynomial::maxMonos];
-    }
-
-    Monomial* tmp = mixedMonosStack.top();
-    mixedMonosStack.pop();
-
-    return tmp;
-}
-
-void CipherDesc::return_mixedMonos(Monomial* mixedMonos)
-{
-    //boost::mutex::scoped_lock scoped_lock(mixedMonosStack_mutex);
-    mixedMonosStack.push(mixedMonos);
-}
-
 MonoStack* CipherDesc::get_free_monoStack()
 {
     //boost::mutex::scoped_lock scoped_lock(monoStackStack_mutex);

@@ -56,9 +56,6 @@ public:
     uint sum_mono_deg() const;
     bool simpleXOR() const;
 
-    //the fixed size of mixedMonos
-    static const uint maxMonos = 100;
-
     friend ostream& operator << (ostream& os, const Polynomial& p);
 
 private:
@@ -78,7 +75,7 @@ private:
     //Class-wide, thread-specific variables
     static uint num_deleted_monomials;
     static uint num_deleted_monomials_deg;
-    static __thread Monomial* mixedMonos;
+    static thread_local vector<Monomial> mixedMonos;
     static __thread list<Monomial>* monoList;
 };
 

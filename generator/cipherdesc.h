@@ -99,8 +99,6 @@ public:
     //----------------------------------------
     //Functions for getting/returning thread-static vars
     //----------------------------------------
-    Monomial* get_free_mixedMonos();
-    void return_mixedMonos(Monomial* mixedMonos);
     MonoStack* get_free_monoStack();
     void return_monoStack(MonoStack* monoStack);
 
@@ -126,7 +124,6 @@ private:
     //Thread-static vars
     //----------------------------------------
     stack<MonoStack*> monoStackStack;
-    stack<Monomial*> mixedMonosStack;
     //boost::mutex monoStackStack_mutex, mixedMonosStack_mutex;
 
     //----------------------------------------

@@ -36,3 +36,6 @@ jobs:
 
       - name: Test
         run: tests/run_tests.sh
+
+      - name: Fuzz
+        run: tests/fuzz_cnf.py build/grainofsalt --seed ${{ github.run_number }} --iters 60

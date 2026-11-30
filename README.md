@@ -97,6 +97,16 @@ This generates instances for every bundled cipher and checks with a SAT
 solver that each is satisfied by its true state, and becomes unsatisfiable
 when one state bit is flipped.
 
+`tests/fuzz_cnf.py` fuzzes the whole pipeline with random small ciphers and
+random option combinations. Each CNF must be satisfied by the true state, and
+every solution it admits must produce the same keystream in an independent
+Python simulator of the cipher. Failing cases are saved to `fuzz-failures/`
+with a command line to reproduce them:
+
+```sh
+seq 1 16 | xargs -P 16 -I{} tests/fuzz_cnf.py build/grainofsalt --seed {} --iters 500
+```
+
 ## License
 
 The generator (`generator/`) is GPL ([LICENSE-GPL](LICENSE-GPL)); espresso
