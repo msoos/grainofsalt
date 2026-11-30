@@ -299,6 +299,7 @@ function showProblem(p: Problem) {
   download("dl-cnf", p.cnf, `${cipher.name}.cnf`);
   download("dl-anf", p.anf, `${cipher.name}.anf`);
   $<HTMLButtonElement>("solve").disabled = false;
+  $<HTMLButtonElement>("solve").classList.add("go");
   $<HTMLButtonElement>("count").disabled = false;
 }
 
@@ -355,7 +356,12 @@ async function init() {
     o.value = c.name;
     return o;
   }));
-  sel.onchange = () => { problem = null; busy(false); loadCipher(sel.value); };
+  sel.onchange = () => {
+    problem = null;
+    $<HTMLButtonElement>("solve").classList.remove("go");
+    busy(false);
+    loadCipher(sel.value);
+  };
   $<HTMLSelectElement>("file").onchange = () => {
     $<HTMLTextAreaElement>("file-text").value = files[$<HTMLSelectElement>("file").value];
   };
