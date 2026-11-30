@@ -71,22 +71,35 @@ Most important options (see `./grainofsalt --help` for all):
 Settings that give reasonably hard but solvable instances are listed in
 [`build/good_default_options.txt`](build/good_default_options.txt).
 
-### ANF output and Bosphorus
+## Bosphorus and counting solutions
 
-`--format anf` (or `both`) writes each instance's equations as `X.anf` in the
-ANF format of [Bosphorus](https://github.com/meelgroup/bosphorus), with the
-true state in `X.anf.output` as `ANF-variable  true|false` lines and the state
-variables as the projection set (`c p show ... END`). Bosphorus can then
-simplify it and write CNF or CNF-XOR:
+`--format anf` (or `both`) writes each instance's equations as `X.anf` for
+[Bosphorus](https://github.com/meelgroup/bosphorus), with the true state in
+`X.anf.output` (`ANF-variable  true|false`). Bosphorus can simplify the ANF
+with algebraic methods (Gröbner bases, ElimLin, Gaussian elimination, ...) and
+write CNF or CNF-XOR:
 
 ```sh
 bosphorus X.anf X.cnf --solmap X.map               # simplify, then write CNF
 bosphorus X.anf X.cnf --simplify 0                 # plain conversion
-bosphorus X.anf X.cnf --xorcls 1                   # CNF-XOR
+bosphorus X.anf X.cnf --xorcls 1                   # CNF-XOR, for CryptoMiniSat
 ```
 
 The ANF is written after Grain of Salt's own fact propagation; add
-`--nopropagate` to leave all simplification to Bosphorus.
+`--nopropagate` to leave all simplification to Bosphorus. `X.map` maps a
+solution of the CNF back to the ANF's variables.
+
+Both the CNF and the ANF carry the state variables as their projection set
+(`c p show`, which Bosphorus keeps in its CNF), so the number of solutions
+counted over it is the number of internal states that produce the observed
+keystream (and agree with the help bits). Count it exactly with
+[Ganak](https://github.com/meelgroup/ganak), or approximately, and much
+faster, with [ApproxMC](https://github.com/meelgroup/approxmc):
+
+```sh
+ganak X.cnf          # exact
+approxmc X.cnf       # within a factor 1+epsilon (default 0.8) with probability 1-delta (default 0.2)
+```
 
 ## Describing a cipher
 

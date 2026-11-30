@@ -246,15 +246,15 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
     if (cpd.print_stats) eqHolder.print_equations();
 
     cnfNum++;
-    if (cpd.writeANF) {
-        vector<uint> show;
-        for (uint i = 0; i < cpd.sr_num; i++) {
-            const vector<uint> v = state_vars(eqHolder, i);
-            show.insert(show.end(), v.begin(), v.end());
-        }
-        std::sort(show.begin(), show.end());
-        show.erase(std::unique(show.begin(), show.end()), show.end());
+    vector<uint> show;
+    for (uint i = 0; i < cpd.sr_num; i++) {
+        const vector<uint> v = state_vars(eqHolder, i);
+        show.insert(show.end(), v.begin(), v.end());
+    }
+    std::sort(show.begin(), show.end());
+    show.erase(std::unique(show.begin(), show.end()), show.end());
 
+    if (cpd.writeANF) {
         const string path = out_base(given_data) + ".anf";
         SolverAttrib::create_dir_of(path);
         eqHolder.print_anf(path, show);
@@ -264,7 +264,7 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
     EquationsToSat eqToSat(eqHolder.get_equations(), solverAttrib);
     difficulty = eqToSat.convert();
     if (cpd.writeCNF)
-        solverAttrib.print_satfile(out_base(given_data) + ".cnf", eqHolder.get_same_vars());
+        solverAttrib.print_satfile(out_base(given_data) + ".cnf", eqHolder.get_same_vars(), show);
     return true;
 }
 

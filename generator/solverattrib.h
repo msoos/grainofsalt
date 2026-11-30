@@ -59,7 +59,7 @@ public:
     static bs::path get_satfile_dir();
     static void create_dir_of(const string& file);
     
-    void print_satfile(const string& path, const map<uint, uint>& same_vars);
+    void print_satfile(const string& path, const map<uint, uint>& same_vars, const vector<uint>& show);
     
     static bool use_xor_clauses; ///<Should we use xor-clauses? If not, then cutting will be done
     
