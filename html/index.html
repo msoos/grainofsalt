@@ -89,9 +89,15 @@
           are XORed. <code>srX-N</code> is bit N of shift register X, <code>fX</code> filter function X,
           <code>x</code> the constant 1. See the
           <a href="https://github.com/msoos/grainofsalt#describing-a-cipher">README</a>.</p>
+        <div class="row">
+          <button id="generate" class="primary">Generate</button>
+          <button id="solve" disabled>Solve</button>
+          <button id="stop" disabled>Stop</button>
+          <span id="status"></span>
+        </div>
       </section>
       <section class="card">
-        <h2>Problem</h2>
+        <h2>Configuration</h2>
         <div class="params">
           <label for="outputs">Keystream bits</label><input id="outputs" type="number" min="1">
           <label for="help">Help bits</label><input id="help" type="number" min="0">
@@ -107,12 +113,6 @@
         </div>
         <p class="muted">Help bits that are not correct are guessed at random, as in an attack:
           a wrong guess makes the problem unsatisfiable.</p>
-        <div class="row">
-          <button id="generate" class="primary">Generate</button>
-          <button id="solve" disabled>Solve</button>
-          <button id="stop" disabled>Stop</button>
-          <span id="status"></span>
-        </div>
       </section>
     </div>
     <div class="col">
