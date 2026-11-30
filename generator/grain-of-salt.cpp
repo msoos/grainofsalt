@@ -169,7 +169,7 @@ bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHold
     bool printed_file = one_test(solverAttrib, eqHolder, given_data);
 
     if (printed_file) {
-        const string base = (SolverAttrib::get_satfile_dir() / cnf_filename(given_data)).string();
+        const string base = out_base(given_data);
         if (cpd.writeCNF)
             write_state_file(base + ".output", sr_state, good_guess, eqHolder,
                              [&](uint v) { return solverAttrib.get_mixed_var(v) + 1; });
@@ -255,16 +255,16 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
         std::sort(show.begin(), show.end());
         show.erase(std::unique(show.begin(), show.end()), show.end());
 
-        SolverAttrib::create_satfile_dir();
-        const string name = cnf_filename(given_data) + ".anf";
-        eqHolder.print_anf((SolverAttrib::get_satfile_dir() / name).string(), show);
-        std::cout << "File output: " << name << std::endl;
+        const string path = out_base(given_data) + ".anf";
+        SolverAttrib::create_dir_of(path);
+        eqHolder.print_anf(path, show);
+        std::cout << "File output: " << path << std::endl;
     }
 
     EquationsToSat eqToSat(eqHolder.get_equations(), solverAttrib);
     difficulty = eqToSat.convert();
     if (cpd.writeCNF)
-        solverAttrib.print_satfile(cnf_filename(given_data) + ".cnf", eqHolder.get_same_vars());
+        solverAttrib.print_satfile(out_base(given_data) + ".cnf", eqHolder.get_same_vars());
     return true;
 }
 
@@ -419,7 +419,7 @@ void GrainOfSalt::print_outputs_and_states(const map<DataElement, bool>& given_d
 string GrainOfSalt::cnf_filename(const map<DataElement, bool>& given_data) const
 {
     stringstream name;
-    name << cpd.ciphername << "-" << bestBits.varstoguess.size() << "-" << cpd.outputs << "-";
+    name << bs::path(cpd.ciphername).filename().string() << "-" << bestBits.varstoguess.size() << "-" << cpd.outputs << "-";
     for (uint i = 0; i < cpd.sr_num; i++) {
         name << cpd.sr_shift[i];
         if (i != cpd.sr_num-1) name << "s";
@@ -435,4 +435,11 @@ string GrainOfSalt::cnf_filename(const map<DataElement, bool>& given_data) const
     name << "-" <<  cnfNum; 
     
     return name.str();
+}
+
+string GrainOfSalt::out_base(const map<DataElement, bool>& given_data) const
+{
+    if (cpd.outName.empty())
+        return (SolverAttrib::get_satfile_dir() / cnf_filename(given_data)).string();
+    return bs::absolute(cpd.outName + "-" + std::to_string(cnfNum), bs::initial_path()).string();
 }

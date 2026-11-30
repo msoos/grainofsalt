@@ -119,6 +119,7 @@ private:
     uint cnfNum;
     
     string cnf_filename(const map<DataElement, bool>& given_data) const;
+    string out_base(const map<DataElement, bool>& given_data) const;
 
     vector<vector<bool> > tweak; ///<The tweakable bits are set here.
 

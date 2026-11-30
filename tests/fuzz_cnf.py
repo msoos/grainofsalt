@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # Differential fuzzer: random cipher descriptions + options -> CNF (directly, or ANF via Bosphorus), checked against an independent simulator.
-# usage: fuzz_cnf.py BINARY [--bosphorus BOSPHORUS] [--seed N] [--iters N] [--failures DIR]
-import argparse, os, random, shutil, subprocess, sys, tempfile, traceback
-from pysat.formula import IDPool
-from pysat.solvers import Solver
+# usage: fuzz_cnf.py BINARY --cms CRYPTOMINISAT5 [--bosphorus BOSPHORUS] [-j N] [--seed N] [--iters N] [--outdir DIR]
+import argparse, glob, multiprocessing, os, random, shutil, stat, subprocess, sys, traceback
 
 sys.setrecursionlimit(100000)
 
@@ -131,39 +129,40 @@ class Cipher:
         return [ev(self.output, t) for t in range(init, init + nout)]
 
 
-def load_cnf(path):
-    """CNF with CryptoMiniSat 'x' lines (XOR of literals = true) Tseitin-encoded"""
-    clauses, xors, nv = [], [], 0
+def cnf_vars(path):
+    """the variables the CNF's clauses and XORs use"""
+    used = set()
     for line in open(path):
-        if not line or line[0] in "cp\n":
-            continue
-        if line[0] == "x":
-            lits = [int(v) for v in line[1:].split()[:-1]]
-            xors.append(lits)
-        else:
-            clauses.append([int(v) for v in line.split()[:-1]])
-    for c in clauses + xors:
-        for l in c:
-            nv = max(nv, abs(l))
-    used = {abs(l) for c in clauses + xors for l in c}
-    pool = IDPool(start_from=nv + 1)
-    for lits in xors:
-        rhs = 1
-        vs = []
-        for l in lits:
-            if l < 0:
-                rhs ^= 1
-            vs.append(abs(l))
-        if not vs:
-            clauses.append([])
-            continue
-        acc = vs[0]
-        for v in vs[1:]:
-            n = pool.id()
-            clauses += [[-n, acc, v], [-n, -acc, -v], [n, -acc, v], [n, acc, -v]]
-            acc = n
-        clauses.append([acc] if rhs else [-acc])
-    return clauses, used
+        if line.strip() and line[0] not in "cp":
+            used.update(abs(int(v)) for v in line.lstrip("x").split()[:-1])
+    used.discard(0)
+    return used
+
+
+def cms(ctx, cnf, args=(), assumptions=None):
+    """runs CryptoMiniSat: (True/False/None for SAT/UNSAT/unknown, [set of true vars per solution])"""
+    cmd = [ctx["cms"], "--verb", "0", "--maxconfl", "200000"] + list(args)
+    if assumptions:
+        ctx["nquery"] += 1
+        af = f"{ctx['stem']}-assump{ctx['nquery']}.txt"
+        with open(af, "w") as f:
+            f.write("".join(f"{l}\n" for l in assumptions))
+        cmd += ["--assump", af]
+    cmd.append(cnf)
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=ctx["timeout"]).stdout
+    except subprocess.TimeoutExpired:
+        return None, []
+    sols, status = [], None
+    for line in out.splitlines():
+        if line.startswith("s SATISFIABLE"):
+            sols.append(set())
+            status = True
+        elif line.startswith("s UNSATISFIABLE"):
+            status = False if not sols else True
+        elif line.startswith("v ") and sols:
+            sols[-1].update(int(v) for v in line[2:].split() if int(v) > 0)
+    return status, sols
 
 
 class Failure(Exception):
@@ -174,10 +173,9 @@ class Encoding:
     """One CNF of an instance. bits[i][p] is SR i's state bit p in it:
     ("lit", var, inv), ("const", b) or ("free", key, inv)"""
 
-    def __init__(self, name, cnf_path, bits):
-        self.name, self.bits = name, bits
-        self.clauses, self.used = load_cnf(cnf_path)
-        self.solver = Solver(name="cd19", bootstrap_with=self.clauses)
+    def __init__(self, name, cnf_path, bits, ctx):
+        self.name, self.cnf, self.bits, self.ctx = name, cnf_path, bits, ctx
+        self.used = cnf_vars(cnf_path)
 
     def assumptions(self, win):
         """None if win contradicts a constant or an equivalence between state bits"""
@@ -197,22 +195,20 @@ class Encoding:
         a = self.assumptions(win)
         if a is None:
             return False
-        self.solver.conf_budget(200000)
-        return self.solver.solve_limited(assumptions=a)
+        return cms(self.ctx, self.cnf, assumptions=a)[0]
 
     def enumerate(self, true_win, limit, rnd):
-        """up to limit solutions, projected to the state; bits the CNF does not
+        """up to limit solutions that differ on the state; bits the CNF does not
         contain (eliminated by propagation) keep their true value"""
-        # own solver: the blocking clauses must not affect sat_with()
-        s, wins = Solver(name="cd19", bootstrap_with=self.clauses), []
-        for n in range(limit):
-            s.conf_budget(200000)
-            r = s.solve_limited()
-            if r is None or (r is False and n > 0):
-                break
-            if r is False:
-                raise Failure(f"{self.name}: CNF is UNSAT")
-            model = set(l for l in s.get_model() if l > 0)
+        sampling = sorted({e[1] for vs in self.bits for e in vs if e[0] == "lit" and e[1] in self.used})
+        args = ["--maxsol", str(limit if sampling else 1)]
+        if sampling:
+            args += ["--sampling", ",".join(map(str, sampling))]
+        status, sols = cms(self.ctx, self.cnf, args)
+        if status is False:
+            raise Failure(f"{self.name}: CNF is UNSAT")
+        wins = []
+        for model in sols:
             free = {}
 
             def value(e, b):
@@ -223,16 +219,7 @@ class Encoding:
                 return ((e[1] in model) ^ e[2]) if e[1] in self.used else b
 
             wins.append([[value(e, true_win[i][p]) for p, e in enumerate(vs)] for i, vs in enumerate(self.bits)])
-            block = list({-e[1] if e[1] in model else e[1]
-                          for vs in self.bits for e in vs if e[0] == "lit" and e[1] in self.used})
-            if not block:
-                break
-            s.add_clause(block)
-        s.delete()
         return wins
-
-    def delete(self):
-        self.solver.delete()
 
 
 def check(encs, c, true_win, shift, init, nout, rnd):
@@ -316,14 +303,25 @@ def bosphorus_args(rnd):
     return a
 
 
-def run_one(binary, rnd, workdir, ctx, bosphorus):
+def unique_file(outdir, prefix, suffix):
+    """create outdir/prefix_N+suffix atomically (O_EXCL), so parallel fuzzers never share a file"""
+    n = 1
+    while True:
+        path = os.path.join(outdir, f"{prefix}_{n}{suffix}")
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL, stat.S_IREAD | stat.S_IWRITE))
+            return path
+        except FileExistsError:
+            n += 1
+
+
+def run_one(binary, rnd, stem, ctx, bosphorus):
+    """stem: unique path prefix; every file of this run starts with it"""
     c = Cipher(rnd)
-    cdir = os.path.join(workdir, "fz")
-    shutil.rmtree(cdir, ignore_errors=True)
-    c.write(cdir)
+    c.write(stem + ".cipher")
 
     init = c.init_clock
-    args = ["--crypto", "fz", "--num", "2", "--seed", str(rnd.randrange(1 << 30)), "--cnfDir", "out"]
+    args = ["--crypto", stem + ".cipher", "--num", "2", "--seed", str(rnd.randrange(1 << 30)), "--outname", stem]
     if init and rnd.random() < 0.3:
         args += ["--init", "no"]
         init = 0
@@ -348,79 +346,105 @@ def run_one(binary, rnd, workdir, ctx, bosphorus):
     fmt = rnd.choice(["both", "both", "anf"]) if bosphorus else rnd.choice(["cnf", "cnf", "both"])
     args += ["--format", fmt]
 
-    outdir = os.path.join(workdir, "out")
-    shutil.rmtree(outdir, ignore_errors=True)
-    cmd = ctx["cmd"] = [binary] + args
+    cmd = [binary] + args
+    ctx["cmds"].append(cmd)
     try:
-        res = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=ctx["timeout"])
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=ctx["timeout"])
     except subprocess.TimeoutExpired:
         raise Failure("timeout")
     if res.returncode != 0:
         raise Failure(f"exit code {res.returncode}\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
 
     checked = 0
-    for name in sorted({f.split(".")[0] for f in os.listdir(outdir)}):
-        base = os.path.join(outdir, name)
+    for k in (1, 2):
+        base = f"{stem}-{k}"
         state_file = base + (".output" if os.path.exists(base + ".cnf") else ".anf.output")
         true_win, vars_ = read_state(state_file, c)
         if true_win is None:
             continue
+        name = os.path.basename(base)
         encs = []
-        try:
-            if os.path.exists(base + ".cnf"):
-                encs.append(Encoding(name + ".cnf", base + ".cnf", [[("lit", v, 0) for v in vs] for vs in vars_]))
-            if bosphorus and os.path.exists(base + ".anf"):
-                _, anf_vars = read_state(base + ".anf.output", c)
-                bcmd = ctx["bos_cmd"] = [bosphorus, name + ".anf", name + ".bos.cnf", "--solmap", name + ".map",
-                                         "--verb", "0"] + bosphorus_args(rnd)
-                try:
-                    res = subprocess.run(bcmd, cwd=outdir, capture_output=True, text=True, timeout=ctx["timeout"])
-                except subprocess.TimeoutExpired:
-                    raise Failure(f"{name}.anf: bosphorus timeout")
-                if res.returncode != 0:
-                    raise Failure(f"{name}.anf: bosphorus exit code {res.returncode}\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
-                m = read_solmap(base + ".map")
-                encs.append(Encoding(name + ".anf via bosphorus", base + ".bos.cnf",
-                                     [[resolve(m, v) for v in vs] for vs in anf_vars]))
-            check(encs, c, true_win, shift, init, nout, rnd)
-        finally:
-            for e in encs:
-                e.delete()
+        if os.path.exists(base + ".cnf"):
+            encs.append(Encoding(name + ".cnf", base + ".cnf", [[("lit", v, 0) for v in vs] for vs in vars_], ctx))
+        if bosphorus and os.path.exists(base + ".anf"):
+            _, anf_vars = read_state(base + ".anf.output", c)
+            bcmd = [bosphorus, base + ".anf", base + ".bos.cnf", "--solmap", base + ".map",
+                    "--verb", "0"] + bosphorus_args(rnd)
+            ctx["cmds"].append(bcmd)
+            try:
+                res = subprocess.run(bcmd, capture_output=True, text=True, timeout=ctx["timeout"])
+            except subprocess.TimeoutExpired:
+                raise Failure(f"{name}.anf: bosphorus timeout")
+            if res.returncode != 0:
+                raise Failure(f"{name}.anf: bosphorus exit code {res.returncode}\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
+            m = read_solmap(base + ".map")
+            encs.append(Encoding(name + ".anf via bosphorus", base + ".bos.cnf",
+                                 [[resolve(m, v) for v in vs] for vs in anf_vars], ctx))
+        check(encs, c, true_win, shift, init, nout, rnd)
         checked += len(encs)
     return checked
+
+
+def worker(a, w, results):
+    nfail = ncnf = 0
+    for it in range(w, a.iters, a.j):
+        rnd = random.Random(a.seed * 1000003 + it)
+        stem = unique_file(a.outdir, "fuzz", ".txt")[:-4]
+        ctx = {"cmds": [], "timeout": a.timeout, "cms": a.cms, "stem": stem, "nquery": 0}
+        try:
+            ncnf += run_one(a.binary, rnd, stem, ctx, a.bosphorus)
+            shutil.rmtree(stem + ".cipher", ignore_errors=True)
+            for f in glob.glob(glob.escape(stem) + "-*") + [stem + ".txt"]:
+                os.unlink(f)
+        except Exception as e:
+            nfail += 1
+            msg = e.args[0] if isinstance(e, Failure) else "fuzzer exception\n" + traceback.format_exc()
+            repro = "".join(" ".join(c) + "\n" for c in ctx["cmds"])
+            open(stem + ".txt", "w").write(f"seed {a.seed} iteration {it}\n{msg}\n\n{repro}")
+            print(f"FAIL {stem}.txt: {msg.splitlines()[0]}", flush=True)
+    results.put((ncnf, nfail))
+
+
+def physical_cores():
+    try:
+        cores = set()
+        phys = None
+        for line in open("/proc/cpuinfo"):
+            if line.startswith("physical id"):
+                phys = line.split(":")[1].strip()
+            elif line.startswith("core id"):
+                cores.add((phys, line.split(":")[1].strip()))
+        return len(cores) or os.cpu_count()
+    except OSError:
+        return os.cpu_count()
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("binary")
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--iters", type=int, default=100)
-    ap.add_argument("--failures", default="fuzz-failures")
+    ap.add_argument("--cms", required=True, help="cryptominisat5 binary, used for all solving")
     ap.add_argument("--bosphorus", help="also convert the ANF with this Bosphorus binary and check its CNF")
+    ap.add_argument("-j", type=int, default=min(16, physical_cores()), help="parallel workers (default: physical cores, at most 16)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--iters", type=int, default=100, help="iterations over all workers")
+    ap.add_argument("--outdir", default="fuzz-out", help="shared by all workers; failing runs keep their files here")
     ap.add_argument("--timeout", type=float, default=10, help="seconds before a grainofsalt or Bosphorus run counts as hung")
     a = ap.parse_args()
-    binary = os.path.abspath(a.binary)
-    bosphorus = os.path.abspath(a.bosphorus) if a.bosphorus else None
-    nfail = ncnf = 0
-    with tempfile.TemporaryDirectory() as workdir:
-        for it in range(a.iters):
-            rnd = random.Random(a.seed * 1000003 + it)
-            ctx = {"cmd": [], "timeout": a.timeout}
-            try:
-                ncnf += run_one(binary, rnd, workdir, ctx, bosphorus)
-            except Exception as e:
-                msg = e.args[0] if isinstance(e, Failure) else "fuzzer exception\n" + traceback.format_exc()
-                cmd = ctx["cmd"]
-                nfail += 1
-                dst = os.path.join(a.failures, f"seed{a.seed}-it{it}")
-                shutil.rmtree(dst, ignore_errors=True)
-                shutil.copytree(workdir, dst)
-                repro = f"cd {dst} && {' '.join(cmd)}\n"
-                if "bos_cmd" in ctx:
-                    repro += f"cd {dst}/out && {' '.join(ctx['bos_cmd'])}\n"
-                open(os.path.join(dst, "README"), "w").write(f"{msg}\n\n{repro}")
-                print(f"FAIL seed={a.seed} it={it}: {msg.splitlines()[0]}", flush=True)
-    print(f"seed={a.seed}: {a.iters} ciphers, {ncnf} CNFs checked, {nfail} failures")
+    a.binary = os.path.abspath(a.binary)
+    a.cms = shutil.which(a.cms) or os.path.abspath(a.cms)
+    a.bosphorus = os.path.abspath(a.bosphorus) if a.bosphorus else None
+    a.outdir = os.path.abspath(a.outdir)
+    os.makedirs(a.outdir, exist_ok=True)
+
+    results = multiprocessing.Queue()
+    procs = [multiprocessing.Process(target=worker, args=(a, w, results)) for w in range(a.j)]
+    for p in procs:
+        p.start()
+    totals = [results.get() for _ in procs]
+    for p in procs:
+        p.join()
+    ncnf, nfail = sum(t[0] for t in totals), sum(t[1] for t in totals)
+    print(f"seed={a.seed}: {a.iters} ciphers on {a.j} workers, {ncnf} CNFs checked, {nfail} failures")
     sys.exit(nfail != 0)
 
 

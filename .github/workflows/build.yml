@@ -23,10 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake libboost-filesystem-dev libboost-program-options-dev libgmp-dev
-          python3 -m venv ~/venv
-          ~/venv/bin/pip install python-sat
-          echo ~/venv/bin >> "$GITHUB_PATH"
+          sudo apt-get install -y cmake libboost-filesystem-dev libboost-program-options-dev libgmp-dev cryptominisat
 
       - name: Build
         working-directory: build
@@ -38,4 +35,4 @@ jobs:
         run: tests/run_tests.sh
 
       - name: Fuzz
-        run: tests/fuzz_cnf.py build/grainofsalt --seed ${{ github.run_number }} --iters 60
+        run: tests/fuzz_cnf.py build/grainofsalt --cms cryptominisat5 --seed ${{ github.run_number }} --iters 200

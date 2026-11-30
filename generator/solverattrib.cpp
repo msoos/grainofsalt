@@ -68,26 +68,21 @@ void SolverAttrib::permutateClauses()
     }
 }
 
-void SolverAttrib::create_satfile_dir()
+void SolverAttrib::create_dir_of(const string& file)
 {
-    if (!bs::exists(get_satfile_dir())) {
-        std::cout << "Directory '" << get_satfile_dir() << "' does not exist. Trying to create it." << std::endl;
-        if (!bs::create_directories(get_satfile_dir())) {
-            std::cout << "Could not create directory " << get_satfile_dir() << ". Exiting." << std::endl;
-            exit(-1);
-        }
+    const bs::path dir = bs::path(file).parent_path();
+    if (!dir.empty() && !bs::exists(dir) && !bs::create_directories(dir)) {
+        std::cout << "Could not create directory " << dir << ". Exiting." << std::endl;
+        exit(-1);
     }
 }
 
-void SolverAttrib::print_satfile(const string name, const map<uint, uint>& same_vars)
+void SolverAttrib::print_satfile(const string& path, const map<uint, uint>& same_vars)
 {
-    create_satfile_dir();
-    bs::path output_satfile_filename = get_satfile_dir();
-    output_satfile_filename /= name;
-    ofstream satfile;
-    satfile.open(output_satfile_filename.string().c_str());
+    create_dir_of(path);
+    ofstream satfile(path.c_str());
     if (!satfile)
-        throw("Cannot open " + output_satfile_filename.string() + " for writing. Cannot write output file");
+        throw("Cannot open " + path + " for writing. Cannot write output file");
     
     setupPermutateVars();
     if (cpd.permutateVars)  permutateVars();
@@ -116,7 +111,7 @@ void SolverAttrib::print_satfile(const string name, const map<uint, uint>& same_
     add_cut_xor_varnames(satfile);
     satfile.close();
 
-    std::cout << "File output: " << name << std::endl;
+    std::cout << "File output: " << path << std::endl;
 }
 
 uint SolverAttrib::get_mixed_var(const uint var) const

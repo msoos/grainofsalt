@@ -2,4 +2,5 @@
 /Presentation-Tools
 /build
 .cache
-fuzz-failures
+fuzz-out
+__pycache__

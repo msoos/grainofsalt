@@ -51,7 +51,7 @@ int main(int argc, char *argv[])
     po::options_description desc("Allowed options");
     desc.add_options()
     ("help,h", "produce help message")
-    ("crypto", po::value<string>(), "cryptographic function to simulate. Must have a directory that contains all functions where the binary is executed")
+    ("crypto", po::value<string>(), "cryptographic function to simulate: the name of a cipher description directory in the current directory, or a path to one")
     ("outputs", po::value<int>(), "set number of output bits produced")
     ("karnaugh", po::value<int>(), "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is 0, i.e. by default karnaugh is not used")
     ("xorcut", po::value<int>(), "set maximum length after which the XOR is cut into at least 2 pieces. Default is 7")
@@ -68,6 +68,7 @@ int main(int argc, char *argv[])
     ("stats", "Print statistics to directory 'stats'")
     ("verbose", "Print verbose messages. E.g. functions used, bits set, etc.")
     ("cnfDir", po::value<string>(), string("Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'").c_str())
+    ("outname", po::value<string>(), "Write the files of instance n to OUTNAME-n.cnf, OUTNAME-n.output etc. instead of names made from the parameters")
     ("format", po::value<string>(), "cnf, anf or both. 'anf' writes Bosphorus-format ANF (X.anf), with the state in X.anf.output. Default is cnf")
     ("linearize", "If set, linearizeable shift registers will be linearized, i.e. its feedback function will be calculated from the same set of reference state bits. Default is not to do this.")
     ("permutateVars", "If set, variables will be permutated in the generated CNF")
@@ -261,6 +262,9 @@ int main(int argc, char *argv[])
             cout << "Explicit directory name not given for CNF files. Using default " << cpd.cnfDir << endl;
         }
 
+        if (vm.count("outname"))
+            cpd.outName = vm["outname"].as<string>();
+
         if (vm.count("format")) {
             const string f = vm["format"].as<string>();
             if (f != "cnf" && f != "anf" && f != "both") {
@@ -326,7 +330,7 @@ int main(int argc, char *argv[])
                 grain.debug(howmany);
             }
             
-            std::cout << "Outputted " << howmany << " problem(s) to " << cpd.cnfDir << endl;
+            std::cout << "Outputted " << howmany << " problem(s) to " << (cpd.outName.empty() ? cpd.cnfDir : cpd.outName + "-*") << endl;
         }
         
             

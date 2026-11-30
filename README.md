@@ -55,7 +55,7 @@ Most important options (see `./grainofsalt --help` for all):
 
 | Option | Meaning |
 | --- | --- |
-| `--crypto NAME` | cipher to use, i.e. a directory under `build/` |
+| `--crypto NAME` | cipher to use: a directory under the current one, or a path to it |
 | `--outputs N` | number of keystream bits observed |
 | `--probBits N` | number of state bits given, each guessed at random |
 | `--debug` | make every help bit correct, so every CNF is satisfiable |
@@ -66,6 +66,7 @@ Most important options (see `./grainofsalt --help` for all):
 | `--xorclauses` | emit native XOR clauses (`x ...` lines) for CryptoMiniSat |
 | `--karnaugh N` | use Karnaugh-map minimisation for functions with up to N monomials |
 | `--format F` | `cnf` (default), `anf` or `both` |
+| `--outname STEM` | write instance n to `STEM-n.cnf`, `STEM-n.output`, ... |
 
 Settings that give reasonably hard but solvable instances are listed in
 [`build/good_default_options.txt`](build/good_default_options.txt).
@@ -106,25 +107,30 @@ the line `sr1-3 sr1-64` contributes `sr1[3] * sr1[64]`.
 
 ## Testing
 
+The tests use [CryptoMiniSat](https://github.com/msoos/cryptominisat)
+(`cryptominisat5`, at least 5.11.20) for all solving:
+
 ```sh
-pip install python-sat
-tests/run_tests.sh
+CMS=path/to/cryptominisat5 tests/run_tests.sh
 ```
 
-This generates instances for every bundled cipher and checks with a SAT
-solver that each is satisfied by its true state, and becomes unsatisfiable
-when one state bit is flipped.
+This generates instances for every bundled cipher and checks that each is
+satisfied by its true state, and becomes unsatisfiable when one state bit is
+flipped.
 
 `tests/fuzz_cnf.py` fuzzes the whole pipeline with random small ciphers and
 random option combinations. Each CNF must be satisfied by the true state, and
 every solution it admits must produce the same keystream in an independent
 Python simulator of the cipher. With `--bosphorus PATH` it also converts the
 ANF with Bosphorus under random options, and checks that every solution of
-either CNF is a solution of the other. Failing cases are saved to
-`fuzz-failures/` with command lines to reproduce them:
+either CNF is a solution of the other. It runs one worker per physical core
+(at most 16, `-j` to change) sharing `fuzz-out/`; every file of a run starts
+with a name reserved atomically, so workers never overwrite each other. A
+passing run deletes its files, a failing one keeps them together with a
+`.txt` holding the error and the command lines to reproduce it:
 
 ```sh
-seq 1 16 | xargs -P 16 -I{} tests/fuzz_cnf.py build/grainofsalt --seed {} --iters 500 [--bosphorus PATH]
+tests/fuzz_cnf.py build/grainofsalt --cms path/to/cryptominisat5 --iters 2000 [--bosphorus PATH]
 ```
 
 ## License

@@ -83,6 +83,7 @@ public:
     uint xor_cut_len; ///<If not using xor-clauses what should be the cutting lenght? (default to 7)
     bool print_stats; ///<Should statistics be printed?
     string cnfDir; ///<The directory where the generated CNFs are put into
+    string outName; ///<If set, output files are outName-<n>.cnf etc.
     bool writeCNF;
     bool writeANF;
     bool permutateClauses; ///<If set, clauses will be permutated in the outputted CNF

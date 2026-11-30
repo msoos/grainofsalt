@@ -57,9 +57,9 @@ public:
     void printAttribs();
     uint get_mixed_var(const uint var) const;
     static bs::path get_satfile_dir();
-    static void create_satfile_dir();
+    static void create_dir_of(const string& file);
     
-    void print_satfile(const string name, const map<uint, uint>& same_vars);
+    void print_satfile(const string& path, const map<uint, uint>& same_vars);
     
     static bool use_xor_clauses; ///<Should we use xor-clauses? If not, then cutting will be done
     

@@ -278,11 +278,7 @@ void CipherDesc::set_shift(uint which_sr, uint to_what)
 
 bs::path CipherDesc::get_cipher_path() const
 {
-    bs::path full_path( bs::initial_path() );
-
-    full_path /= cpd.ciphername;
-
-    return full_path;
+    return bs::absolute(cpd.ciphername, bs::initial_path());
 }
 
 const uint CipherDesc::random_state_init(MTRand& mtrand2)
