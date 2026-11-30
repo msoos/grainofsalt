@@ -23,6 +23,7 @@
 #include "string.h"
 #include "defines.h"
 #include <gmp.h>
+#include <algorithm>
 #include <fstream>
 #include <string>
 using std::string;

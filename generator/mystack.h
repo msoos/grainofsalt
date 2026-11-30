@@ -20,7 +20,6 @@
 #include <stack>
 #include "gmp.h"
 #include <sys/types.h>
-#include <boost/thread/thread.hpp>
 
 using std::vector;
 

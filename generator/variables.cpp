@@ -9,7 +9,6 @@
 #include "variables.h"
 #include "assert.h"
 #include <boost/lexical_cast.hpp>
-#include <boost/concept_check.hpp>
 
 using boost::lexical_cast;
 using std::pair;

@@ -15,8 +15,6 @@
 #include <gmp.h>
 #include "assert.h"
 #include "monomial.h"
-#include <boost/pool/pool_alloc.hpp>
-#include <boost/pool/object_pool.hpp>
 
 using std::vector;
 using std::list;

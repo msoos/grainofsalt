@@ -27,7 +27,7 @@
 #include "solverattrib.h"
 
 #include <vector>
-#include <bits/stl_pair.h>
+#include <utility>
 #include <sys/types.h>
 #include <fstream>
 #include <map>

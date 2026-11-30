@@ -20,7 +20,7 @@
 #ifndef MONOMIAL_H
 #define MONOMIAL_H
 
-#include <bits/stl_pair.h>
+#include <utility>
 #include "gmp.h"
 #include <iostream>
 #include <vector>

@@ -4,3 +4,4 @@
 .cache
 fuzz-out
 __pycache__
+/build-wasm

@@ -21,6 +21,7 @@
 #ifndef BESTBITS_H
 #define BESTBITS_H
 
+#include <map>
 #include <vector>
 #include <string>
 #include <filesystem>

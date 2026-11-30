@@ -19,7 +19,6 @@
  ***************************************************************************/
 
 #include <filesystem>
-#include <boost/thread/thread.hpp>
 #include <boost/spirit/home/classic/core.hpp>
 #include <boost/lexical_cast.hpp>
 #include <fstream>

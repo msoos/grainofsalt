@@ -25,7 +25,6 @@
 #include <iostream>
 #include <boost/lexical_cast.hpp>
 #include <filesystem>
-//#include <boost/thread/mutex.hpp>
 
 #include "mystack.h"
 #include "monomial.h"

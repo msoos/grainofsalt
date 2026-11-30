@@ -354,6 +354,8 @@ def run_one(binary, rnd, stem, ctx, bosphorus):
         raise Failure("timeout")
     if res.returncode != 0:
         raise Failure(f"exit code {res.returncode}\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
+    if ctx["wasm"]:
+        compare_wasm(ctx, stem, args)
 
     checked = 0
     for k in (1, 2):
@@ -385,15 +387,39 @@ def run_one(binary, rnd, stem, ctx, bosphorus):
     return checked
 
 
+def compare_wasm(ctx, stem, args):
+    """the WebAssembly build must write the same files as the native one"""
+    rest = [x for i, x in enumerate(args) if args[i] not in ("--crypto", "--outname")
+            and (i == 0 or args[i - 1] not in ("--crypto", "--outname"))]
+    wcmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_wasm.mjs"),
+            ctx["wasm"], stem + ".cipher", stem + ".wasm", "--"] + rest
+    ctx["cmds"].append(wcmd)
+    try:
+        res = subprocess.run(wcmd, capture_output=True, text=True, timeout=ctx["timeout"])
+    except subprocess.TimeoutExpired:
+        raise Failure("wasm timeout")
+    if res.returncode != 0:
+        raise Failure(f"wasm exit code {res.returncode}\n{res.stderr[-2000:]}")
+    strip = lambda f: [l for l in open(f) if not l.startswith("c original command line")]
+    native = sorted(os.path.basename(f)[len(os.path.basename(stem)) + 1:] for f in glob.glob(glob.escape(stem) + "-*"))
+    wasm = sorted(f[2:] for f in os.listdir(stem + ".wasm"))
+    if native != wasm:
+        raise Failure(f"wasm wrote {wasm}, native {native}")
+    for f in native:
+        if strip(f"{stem}-{f}") != strip(f"{stem}.wasm/x-{f}"):
+            raise Failure(f"wasm and native differ in {os.path.basename(stem)}-{f}")
+
+
 def worker(a, w, results):
     nfail = ncnf = 0
     for it in range(w, a.iters, a.j):
         rnd = random.Random(a.seed * 1000003 + it)
         stem = unique_file(a.outdir, "fuzz", ".txt")[:-4]
-        ctx = {"cmds": [], "timeout": a.timeout, "cms": a.cms, "stem": stem, "nquery": 0}
+        ctx = {"cmds": [], "timeout": a.timeout, "cms": a.cms, "stem": stem, "nquery": 0, "wasm": a.wasm}
         try:
             ncnf += run_one(a.binary, rnd, stem, ctx, a.bosphorus)
             shutil.rmtree(stem + ".cipher", ignore_errors=True)
+            shutil.rmtree(stem + ".wasm", ignore_errors=True)
             for f in glob.glob(glob.escape(stem) + "-*") + [stem + ".txt"]:
                 os.unlink(f)
         except Exception as e:
@@ -424,6 +450,7 @@ def main():
     ap.add_argument("binary")
     ap.add_argument("--cms", required=True, help="cryptominisat5 binary, used for all solving")
     ap.add_argument("--bosphorus", help="also convert the ANF with this Bosphorus binary and check its CNF")
+    ap.add_argument("--wasm", help="also run this grainofsalt.js (WebAssembly build, via node) and require identical output")
     ap.add_argument("-j", type=int, default=min(16, physical_cores()), help="parallel workers (default: physical cores, at most 16)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--iters", type=int, default=100, help="iterations over all workers")
@@ -433,6 +460,7 @@ def main():
     a.binary = os.path.abspath(a.binary)
     a.cms = shutil.which(a.cms) or os.path.abspath(a.cms)
     a.bosphorus = os.path.abspath(a.bosphorus) if a.bosphorus else None
+    a.wasm = os.path.abspath(a.wasm) if a.wasm else None
     a.outdir = os.path.abspath(a.outdir)
     os.makedirs(a.outdir, exist_ok=True)
 

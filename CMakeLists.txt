@@ -12,7 +12,18 @@ SET(CMAKE_CXX_FLAGS_DEBUG "-Wall -O0 -ggdb -Wno-deprecated")
 SET(CMAKE_CXX_FLAGS_RELEASE "-O3 -mtune=native -Wno-deprecated")
 
 # header-only: Spirit, lexical_cast
-find_package(Boost 1.44 CONFIG REQUIRED)
+if(EMSCRIPTEN)
+    # as g++ on glibc: the code uses glibc's 'uint', which musl only has with this
+    add_compile_definitions(_GNU_SOURCE)
+    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -Wall -Wno-deprecated")
+    set(CMAKE_C_FLAGS_RELWITHDEBINFO "-O3")
+    add_library(Boost::headers INTERFACE IMPORTED)
+    set_target_properties(Boost::headers PROPERTIES
+        INTERFACE_COMPILE_OPTIONS "-sUSE_BOOST_HEADERS=1"
+        INTERFACE_LINK_OPTIONS "-sUSE_BOOST_HEADERS=1")
+else()
+    find_package(Boost 1.44 CONFIG REQUIRED)
+endif()
 
 find_library(GMP_LIBRARIES NAMES gmp libgmp)
 find_path(GMP_INCLUDE_DIR gmp.h)
@@ -27,13 +38,20 @@ add_subdirectory(generator)
 add_custom_target(copy ALL
     COMMENT "Copying binaries from subdirs to build directory")
 
-add_custom_command(
-    TARGET copy POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy generator/grainofsalt .
-    COMMAND ${CMAKE_COMMAND} -E copy espresso/espresso_exec .
-)
-
-add_dependencies(copy espresso_exec grainofsalt)
+if(EMSCRIPTEN)
+    # grainofsalt.js loads grainofsalt.wasm from next to itself
+    add_custom_command(
+        TARGET copy POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:grainofsalt> $<TARGET_FILE_DIR:grainofsalt>/grainofsalt.wasm .
+    )
+    add_dependencies(copy grainofsalt)
+else()
+    add_custom_command(
+        TARGET copy POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:grainofsalt> $<TARGET_FILE:espresso_exec> .
+    )
+    add_dependencies(copy espresso_exec grainofsalt)
+endif()
 
 set(CPACK_PACKAGE_NAME "grainofsalt")
 set(CPACK_PACKAGE_VENDOR "www.msoos.org")

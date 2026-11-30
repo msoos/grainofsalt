@@ -27,7 +27,6 @@
 #include <boost/spirit/home/classic/core.hpp>
 #include <boost/spirit/home/classic/actor.hpp>
 #include <filesystem>
-#include <boost/thread/thread.hpp>
 
 #include "MersenneTwister.h"
 #include "variables.h"

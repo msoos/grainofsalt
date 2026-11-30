@@ -24,7 +24,7 @@
 
 #include <vector>
 #include <list>
-#include <ext/hash_set>
+#include <sys/types.h>
 
 using std::vector;
 using std::list;

@@ -41,8 +41,9 @@ __thread list<ExtendedMonomial>* EquationsToSat::monoList;
 
 extern "C"
 {
+    // espresso's C has "#define bool int": the last parameter is an int there
     extern void minimise_karnaugh(int no_inputs, int no_outputs, int** input,
-                                      int** output, int* no_lines, bool onlymerge);
+                                      int** output, int* no_lines, int onlymerge);
 }
 
 /*std::ostream& operator << (std::ostream& os, const vec<Lit>& v)

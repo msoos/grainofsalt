@@ -34,6 +34,18 @@ cmake ..
 make -j$(nproc)
 ```
 
+For the browser, build with [Emscripten](https://emscripten.org) (GMP must be
+built for it too); this gives `grainofsalt.js` and `grainofsalt.wasm`:
+
+```sh
+mkdir build-wasm && cd build-wasm
+emcmake cmake ..
+make -j$(nproc)
+```
+
+`tests/wasm_vs_native.sh build/grainofsalt build-wasm/grainofsalt.js` checks
+that both builds write identical files (it needs `node`).
+
 ## Usage
 
 Run from the `build` directory:
@@ -135,7 +147,8 @@ random option combinations. Each CNF must be satisfied by the true state, and
 every solution it admits must produce the same keystream in an independent
 Python simulator of the cipher. With `--bosphorus PATH` it also converts the
 ANF with Bosphorus under random options, and checks that every solution of
-either CNF is a solution of the other. It runs one worker per physical core
+either CNF is a solution of the other; with `--wasm build-wasm/grainofsalt.js`
+it also requires the WebAssembly build to write identical files. It runs one worker per physical core
 (at most 16, `-j` to change) sharing `fuzz-out/`; every file of a run starts
 with a name reserved atomically, so workers never overwrite each other. A
 passing run deletes its files, a failing one keeps them together with a

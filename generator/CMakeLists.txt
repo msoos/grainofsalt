@@ -29,3 +29,14 @@ target_link_libraries(grainofsalt
 	Boost::headers
 	${GMP_LIBRARIES}
 )
+
+if(EMSCRIPTEN)
+    # a CLI tool the browser drives: write input files into FS, then callMain()
+    target_link_options(grainofsalt PRIVATE
+        "SHELL:-s WASM=1"
+        "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+        "SHELL:-s FORCE_FILESYSTEM=1"
+        "SHELL:-s INVOKE_RUN=0"
+        "SHELL:-s EXPORTED_RUNTIME_METHODS='[\"callMain\", \"FS\"]'"
+    )
+endif()
