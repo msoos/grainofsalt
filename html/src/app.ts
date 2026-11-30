@@ -4,7 +4,7 @@
 import { CIPHERS, CipherDef } from "./ciphers.js";
 import {
   Params, Grid, CIPHER_DIR, OUT, generatorArgs, parseConfig, parseState, parseSolver,
-  stateOf, cnfStats, anfStats, hex, median,
+  stateOf, cnfStats, anfStats, hex,
 } from "./lib.js";
 
 interface RunResult {
@@ -91,7 +91,6 @@ function clearResults() {
     a.removeAttribute("href");
   }
   $("solution").replaceChildren();
-  $("chart").innerHTML = "";
   $<HTMLButtonElement>("solve").classList.remove("go");
   status("");
   busy(false);
@@ -104,8 +103,6 @@ function loadCipher(name: string) {
   $<HTMLInputElement>("outputs").value = String(cipher.outputs);
   $<HTMLInputElement>("help").value = String(cipher.helpBits);
   $<HTMLInputElement>("karnaugh").value = String(cipher.karnaugh);
-  $<HTMLInputElement>("ex-from").value = String(Math.max(0, cipher.helpBits - 8));
-  $<HTMLInputElement>("ex-to").value = String(cipher.helpBits);
   fillFileList();
   configChanged();
 }
@@ -216,76 +213,6 @@ async function onSolve() {
   busy(false);
 }
 
-// ---------------------------------------------------------------- experiment: help bits vs solving time
-
-interface Point { help: number; times: number[]; unsat: number }
-
-async function onExperiment() {
-  stopped = false;
-  busy(true);
-  const num = (id: string) => parseInt($<HTMLInputElement>(id).value, 10) || 0;
-  const from = num("ex-from"), to = num("ex-to"), step = Math.max(1, num("ex-step")), per = Math.max(1, num("ex-per"));
-  const base = params();
-  const jobs: { help: number; seed: number }[] = [];
-  for (let h = from; h <= to; h += step) for (let i = 0; i < per; i++) jobs.push({ help: h, seed: base.seed + i });
-  const points = new Map<number, Point>();
-  for (const j of jobs) if (!points.has(j.help)) points.set(j.help, { help: j.help, times: [], unsat: 0 });
-
-  let done = 0;
-  const par = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
-  status(`experiment: 0/${jobs.length} on ${par} workers`);
-  const queue = [...jobs];
-  const workerLoop = async () => {
-    while (queue.length && !stopped) {
-      const j = queue.shift()!;
-      try {
-        const pr = await generate({ ...base, helpBits: j.help, helpCorrect: true, seed: j.seed });
-        const r = await solve(pr.cnf);
-        const pt = points.get(j.help)!;
-        if (r.status === "SAT") pt.times.push(r.ms);
-        else pt.unsat++;
-      } catch (e: any) {
-        if (!stopped) status(e.message);
-        stopped = true;
-      }
-      done++;
-      if (!stopped) status(`experiment: ${done}/${jobs.length} on ${par} workers`);
-      drawChart([...points.values()]);
-    }
-  };
-  await Promise.all(Array.from({ length: par }, workerLoop));
-  if (!stopped) status(`experiment done: ${jobs.length} instances`);
-  busy(false);
-}
-
-function drawChart(points: Point[]) {
-  const pts = points.filter((p) => p.times.length).map((p) => ({ x: p.help, y: median(p.times), n: p.times.length }));
-  const svg = $("chart");
-  if (!pts.length) { svg.innerHTML = ""; return; }
-  const W = 560, H = 260, L = 56, B = 34, T = 12, R = 12;
-  const xs = points.map((p) => p.help);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs) || 1;
-  const yMax = Math.max(...pts.map((p) => p.y), 1);
-  const X = (x: number) => L + (x1 === x0 ? 0.5 : (x - x0) / (x1 - x0)) * (W - L - R);
-  const Y = (y: number) => H - B - (y / yMax) * (H - B - T);
-  const path = pts.sort((a, b) => a.x - b.x).map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
-  let g = `<line class="axis" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/>`
-    + `<line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/>`;
-  for (let k = 0; k <= 4; k++) {
-    const y = (yMax * k) / 4;
-    g += `<text class="tick" x="${L - 6}" y="${Y(y) + 4}" text-anchor="end">${fmtMs(y)}</text>`;
-  }
-  for (const x of [...new Set(xs)]) {
-    g += `<text class="tick" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${x}</text>`;
-  }
-  g += `<text class="tick" x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle">help bits</text>`;
-  g += `<path class="line" d="${path}"/>`;
-  for (const p of pts) {
-    g += `<circle class="dot" cx="${X(p.x)}" cy="${Y(p.y)}" r="4"><title>${p.x} help bits: median ${fmtMs(p.y)} over ${p.n}</title></circle>`;
-  }
-  svg.innerHTML = g;
-}
-
 // ---------------------------------------------------------------- display
 
 function showProblem(p: Problem) {
@@ -336,7 +263,7 @@ const fmtMs = (ms: number) => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000
 const status = (m: string) => { $("status").textContent = m; };
 
 function busy(b: boolean) {
-  for (const id of ["generate", "experiment"]) $<HTMLButtonElement>(id).disabled = b;
+  $<HTMLButtonElement>("generate").disabled = b;
   $<HTMLButtonElement>("solve").disabled = b || !problem;
   $<HTMLButtonElement>("stop").disabled = !b;
 }
@@ -367,7 +294,6 @@ async function init() {
   $("reset").onclick = () => loadCipher(cipher.name);
   $("generate").onclick = onGenerate;
   $("solve").onclick = onSolve;
-  $("experiment").onclick = onExperiment;
   $("stop").onclick = stopAll;
   loadCipher(CIPHERS[0].name);
 }
