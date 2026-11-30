@@ -182,31 +182,12 @@ async function onSolve() {
       box.append(el("h3", "", "Recovered state"), stateTable(found, problem.truth));
       const same = problem.truth && found.every((reg, i) => reg.every((b, j) => b === problem!.truth![i][j]));
       box.append(el("p", "muted", same ? "Equal to the real internal state."
-        : "Differs from the real state (highlighted): another state gives the same keystream. Count them below."));
+        : "Differs from the real state (highlighted): another state gives the same keystream."));
     } else if (r.status === "UNSAT") {
       box.append(el("p", "muted", problem.truth ? "UNSAT although the real state is a solution: this would be a bug."
         : "As expected: some random help bit was guessed wrong."));
     }
     status(`solved in ${fmtMs(r.ms)}`);
-  } catch (e: any) {
-    if (!stopped) status(e.message);
-  }
-  busy(false);
-}
-
-async function onCount() {
-  if (!problem) return;
-  stopped = false;
-  busy(true);
-  const limit = Math.max(1, parseInt($<HTMLInputElement>("count-limit").value, 10) || 1000);
-  status("counting...");
-  try {
-    // the CNF's 'c p show' line (the state) is CryptoMiniSat's sampling set
-    const r = await solve(problem.cnf, ["--maxsol", String(limit)]);
-    const n = r.models.length;
-    $("count-result").textContent = r.status === "UNKNOWN" ? "unknown"
-      : n >= limit ? `at least ${n} states` : `${n} state${n === 1 ? "" : "s"} give this keystream`;
-    status(`counted in ${fmtMs(r.ms)}`);
   } catch (e: any) {
     if (!stopped) status(e.message);
   }
@@ -300,7 +281,6 @@ function showProblem(p: Problem) {
   download("dl-anf", p.anf, `${cipher.name}.anf`);
   $<HTMLButtonElement>("solve").disabled = false;
   $<HTMLButtonElement>("solve").classList.add("go");
-  $<HTMLButtonElement>("count").disabled = false;
 }
 
 function stateTable(g: Grid, ref: Grid | null): HTMLElement {
@@ -337,7 +317,7 @@ const status = (m: string) => { $("status").textContent = m; };
 
 function busy(b: boolean) {
   for (const id of ["generate", "experiment"]) $<HTMLButtonElement>(id).disabled = b;
-  for (const id of ["solve", "count"]) $<HTMLButtonElement>(id).disabled = b || !problem;
+  $<HTMLButtonElement>("solve").disabled = b || !problem;
   $<HTMLButtonElement>("stop").disabled = !b;
 }
 
@@ -372,7 +352,6 @@ async function init() {
   $("reset").onclick = () => loadCipher(cipher.name);
   $("generate").onclick = onGenerate;
   $("solve").onclick = onSolve;
-  $("count").onclick = onCount;
   $("experiment").onclick = onExperiment;
   $("stop").onclick = stopAll;
   loadCipher(CIPHERS[0].name);

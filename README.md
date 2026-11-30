@@ -116,8 +116,7 @@ approxmc X.cnf       # within a factor 1+epsilon (default 0.8) with probability 
 
 `html/` is a web page that generates the CNF of a cipher with the WebAssembly
 build of Grain of Salt and solves it with CryptoMiniSat's, recovering the
-internal state; it can also count the states that give the same keystream and
-plot solving time against the number of help bits. Build it after the
+internal state; it can also plot solving time against the number of help bits. Build it after the
 WebAssembly build (`CMS_HTML` is where `cryptominisat5.js/.wasm` are, by
 default `../../sat_solvers/cryptominisat/html`), then serve the directory:
 
