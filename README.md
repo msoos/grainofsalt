@@ -116,15 +116,15 @@ approxmc X.cnf       # within a factor 1+epsilon (default 0.8) with probability 
 
 `html/` is a web page that generates the CNF of a cipher with the WebAssembly
 build of Grain of Salt and solves it with CryptoMiniSat's, recovering the
-internal state. Build it after the
-WebAssembly build (`CMS_HTML` is where `cryptominisat5.js/.wasm` are, by
-default `../../sat_solvers/cryptominisat/html`), then serve the directory:
+internal state. `./build_emscripten.sh` builds it all into `html/` (it needs
+emsdk in `$EMSDK`, default `../emsdk`, and `cryptominisat5.js/.wasm` in
+`$CMS_HTML`, default `../sat_solvers/cryptominisat/html`); then serve it, or
+upload it with `html/rsync.sh`:
 
 ```sh
-cd html
-npm install
-npm test                       # builds, then runs the tests
-python3 -m http.server         # http://localhost:8000
+./build_emscripten.sh
+cd html && npm test             # tests the page's logic and both wasm tools
+python3 -m http.server          # http://localhost:8000
 ```
 
 ## Describing a cipher
