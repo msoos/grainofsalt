@@ -1,0 +1,103 @@
+# Grain of Salt
+
+[![build](https://github.com/msoos/grainofsalt/actions/workflows/build.yml/badge.svg)](https://github.com/msoos/grainofsalt/actions/workflows/build.yml)
+
+Grain of Salt generates SAT problems (CNF) from stream ciphers, for testing
+SAT solvers and for SAT-based cryptanalysis. Ciphers are described by their
+shift registers and the algebraic normal form (ANF) of their feedback, filter
+and output functions, so new or modified ciphers need no code changes.
+Descriptions of Grain, Trivium, Bivium, Crypto-1 and HiTag2 are included.
+
+The tool is described in the paper *Grain of Salt — An Automated Way to Test
+Stream Ciphers through SAT Solvers* (Mate Soos, Tools'10), available in
+[`Decription-Tools-2010/`](Decription-Tools-2010/GrainofSalt-desc-1.0.pdf).
+
+## Building
+
+Dependencies: a C/C++ compiler, CMake ≥ 3.10, Boost (filesystem,
+program_options) and GMP.
+
+```sh
+# Debian/Ubuntu
+sudo apt-get install build-essential cmake libboost-filesystem-dev libboost-program-options-dev libgmp-dev
+# Arch
+sudo pacman -S base-devel cmake boost gmp
+# Fedora
+sudo dnf install gcc-c++ cmake boost-devel gmp-devel
+```
+
+Build inside the `build` directory, since the cipher descriptions live there
+and `grainofsalt` reads them from the current directory:
+
+```sh
+cd build
+cmake ..
+make -j$(nproc)
+```
+
+## Usage
+
+Run from the `build` directory:
+
+```sh
+./grainofsalt --crypto grain --outputs 160 --probBits 70 --num 100
+```
+
+This writes 100 CNFs to `satfiles/`, each encoding Grain with a random
+internal state, 160 bits of observed keystream and 70 randomly guessed state
+bits ("help bits"). Without help bits most instances are far too hard to solve.
+
+Unless `--debug` is given, each `X.cnf` comes with `X.output`: the true state
+as `variable  true|false` lines, or `UNSAT` if some help bit was guessed wrong.
+Output is deterministic for a given `--seed`.
+
+Most important options (see `./grainofsalt --help` for all):
+
+| Option | Meaning |
+| --- | --- |
+| `--crypto NAME` | cipher to use, i.e. a directory under `build/` |
+| `--outputs N` | number of keystream bits observed |
+| `--probBits N` | number of state bits given, each guessed at random |
+| `--debug` | make every help bit correct, so every CNF is satisfiable |
+| `--num N` | number of instances to generate (default 1) |
+| `--seed N` | random seed (default 0) |
+| `--cnfDir DIR` | output directory (default `satfiles`) |
+| `--init yes` | include the cipher's initialisation phase |
+| `--xorclauses` | emit native XOR clauses (`x ...` lines) for CryptoMiniSat |
+| `--karnaugh N` | use Karnaugh-map minimisation for functions with up to N monomials |
+
+Settings that give reasonably hard but solvable instances are listed in
+[`build/good_default_options.txt`](build/good_default_options.txt).
+
+## Describing a cipher
+
+Each cipher is a directory under `build/`, e.g. `build/grain/`:
+
+```
+grain/config                       register sizes, number of filters, init clocks, ...
+grain/functions/output.txt         output function
+grain/functions/f0.txt             filter function 0
+grain/functions/sr0/feedback.txt   feedback of shift register 0
+grain/functions/sr0/feedback_init.txt   feedback during initialisation (optional)
+```
+
+Function files are in ANF: each line is a monomial (variables separated by
+spaces, ANDed together) and the lines are XORed together. `srX-N` is bit `N`
+of shift register `X`, `fX` is the output of filter function `X`. For example,
+the line `sr1-3 sr1-64` contributes `sr1[3] * sr1[64]`.
+
+## Testing
+
+```sh
+pip install python-sat
+tests/run_tests.sh
+```
+
+This generates instances for every bundled cipher and checks with a SAT
+solver that each is satisfied by its true state, and becomes unsatisfiable
+when one state bit is flipped.
+
+## License
+
+The generator (`generator/`) is GPL ([LICENSE-GPL](LICENSE-GPL)); espresso
+(`espresso/`) is MIT ([LICENSE-MIT](LICENSE-MIT)). See [COPYING](COPYING).

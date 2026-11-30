@@ -115,7 +115,7 @@ void CipherDesc::set_name(const string& _ciphername)
     ifstream file;
     bs::path filename = get_cipher_path();
     filename /= "config";
-    file.open(filename.file_string().c_str());
+    file.open(filename.string().c_str());
     if (!file)
         throw("Cannot find cipher description file (" + string(ciphername) + ")!");
 
@@ -296,7 +296,7 @@ void CipherDesc::set_shift(uint which_sr, uint to_what)
 
 bs::path CipherDesc::get_cipher_path() const
 {
-    bs::path full_path( bs::initial_path<bs::path>() );
+    bs::path full_path( bs::initial_path() );
 
     full_path /= cpd.ciphername;
 

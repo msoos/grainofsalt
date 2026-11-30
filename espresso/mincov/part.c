@@ -13,7 +13,7 @@ register sm_row *prow;
     }
 }
 
-static int visit_col(A, pcol, rows_visited, cols_visited);
+static int visit_col();
 
 static int
 visit_row(A, prow, rows_visited, cols_visited)

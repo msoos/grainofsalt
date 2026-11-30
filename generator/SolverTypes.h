@@ -141,7 +141,7 @@ inline lbool lbool::operator&=(const lbool b) {
     }
     
     if (*this == l_Undef) {
-        *this == b;
+        *this = b;
         return *this;
     }
     

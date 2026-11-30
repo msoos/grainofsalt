@@ -116,7 +116,7 @@ double GrainOfSalt::debug(const uint num)
             boost::filesystem::path filename = SolverAttrib::get_satfile_dir();
             filename /= cnf_filename(given_data) + ".output";
             ofstream file;
-            file.open(filename.file_string().c_str());
+            file.open(filename.string().c_str());
             for (uint i = 0; i < cpd.sr_num; i++)
                 check_found_state(file, solverAttrib, eqHolder, sr_state[i], i);
             file.close();
@@ -125,7 +125,7 @@ double GrainOfSalt::debug(const uint num)
             filename2 /= cnf_filename(given_data) + ".cnf";
             string toexec;
             toexec += "./cryptominisat \"";
-            toexec += filename2.file_string();
+            toexec += filename2.string();
             toexec += "\" > output.out";
             std::cout << "executing :" << toexec << std::endl;
             system(toexec.c_str());
@@ -173,7 +173,7 @@ bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHold
         boost::filesystem::path filename = SolverAttrib::get_satfile_dir();
         filename /= cnf_filename(given_data) + ".output";
         ofstream file;
-        file.open(filename.file_string().c_str());
+        file.open(filename.string().c_str());
         
         if (good_guess) {
             for (uint i = 0; i < cpd.sr_num; i++)
@@ -244,10 +244,8 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
     //double cpu_time = cpuTime();
     lbool ret = l_Undef;
     if (cpd.propagateFacts) ret &= eqHolder.eliminate_trivial_and_mono_equations();
-    if (ret != l_Undef && cpd.verbose) {
-        cout << "Solved by EquationHolder's eliminate_trivial_equations" << endl;
-        return false;
-    }
+    if (ret == l_False && cpd.verbose)
+        cout << "ANF propagation found a contradiction: CNF will be UNSAT" << endl;
     
     if (cpd.linearizeLinearizeable) eqHolder.linearize_linearizable();
     eqHolder.simplify_equations();

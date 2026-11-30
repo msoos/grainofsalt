@@ -73,7 +73,7 @@ void SolverAttrib::print_satfile(const string name, const map<uint, uint>& same_
 {
     if (!bs::exists(get_satfile_dir())) {
         std::cout << "Directory '" << get_satfile_dir() << "' does not exist. Trying to create it." << std::endl;
-        if (!bs::create_directory(get_satfile_dir())) {
+        if (!bs::create_directories(get_satfile_dir())) {
             std::cout << "Could not create directory " << get_satfile_dir() << ". Exiting." << std::endl;
             exit(-1);
         }
@@ -81,9 +81,9 @@ void SolverAttrib::print_satfile(const string name, const map<uint, uint>& same_
     bs::path output_satfile_filename = get_satfile_dir();
     output_satfile_filename /= name;
     ofstream satfile;
-    satfile.open(output_satfile_filename.file_string().c_str());
+    satfile.open(output_satfile_filename.string().c_str());
     if (!satfile)
-        throw("Cannot open " + output_satfile_filename.file_string() + " for writing. Cannot write output file");
+        throw("Cannot open " + output_satfile_filename.string() + " for writing. Cannot write output file");
     
     setupPermutateVars();
     if (cpd.permutateVars)  permutateVars();
@@ -243,10 +243,7 @@ void SolverAttrib::addClause(vector<Lit>& lits, const uint clause_group, const s
 
 bs::path SolverAttrib::get_satfile_dir()
 {
-    bs::path dirname( bs::initial_path<bs::path>() );
-    dirname /= cpd.cnfDir;
-    
-    return dirname;
+    return bs::absolute(cpd.cnfDir, bs::initial_path());
 }
 
 void Clause::add(ofstream& satfile) const

@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler:
+          - { cc: gcc, cxx: g++ }
+          - { cc: clang, cxx: clang++ }
+    env:
+      CC: ${{ matrix.compiler.cc }}
+      CXX: ${{ matrix.compiler.cxx }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libboost-filesystem-dev libboost-program-options-dev libgmp-dev
+          python3 -m venv ~/venv
+          ~/venv/bin/pip install python-sat
+          echo ~/venv/bin >> "$GITHUB_PATH"
+
+      - name: Build
+        working-directory: build
+        run: |
+          cmake ..
+          make -j$(nproc)
+
+      - name: Test
+        run: tests/run_tests.sh
