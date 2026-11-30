@@ -18,7 +18,6 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <boost/foreach.hpp>
 #include <sstream>
 #include <boost/lexical_cast.hpp>
 #include <set>
@@ -124,9 +123,8 @@ uint EquationsToSat::insert_equality_clauses(const ExtendedMonomial& m, const st
     m.pushVarsInto(vars);
 
     
-    typedef pair<uint, bool> mypair;
     uint extmono_var = cpd.vars.add_extmono(m);
-    BOOST_FOREACH(mypair var, vars) {
+    for (const auto& var : vars) {
         vector<Lit> lits;
         lits.push_back(Lit(extmono_var, true));
         lits.push_back(Lit(var.first, var.second));
@@ -135,7 +133,7 @@ uint EquationsToSat::insert_equality_clauses(const ExtendedMonomial& m, const st
 
     vector<Lit> lits;
     lits.push_back(Lit(extmono_var, false));
-    BOOST_FOREACH(mypair var, vars)
+    for (const auto& var : vars)
         lits.push_back(Lit(var.first, !var.second));
     solverAttrib.addClause(lits, clause_group, clause_group_name);
 
@@ -152,7 +150,7 @@ uint EquationsToSat::add_as_xor(const LeftHandSide& lhs, const Polynomial& p, co
     difficulty += p.size()*7;
     
     vector<Lit> lits;
-    BOOST_FOREACH(const ExtendedMonomial& m, *monoList) {
+    for (const auto& m : *monoList) {
         Lit newlit;
         if (m.deg() == 1) {
             pair<uint, bool> var = m.getSingleVar();
@@ -325,7 +323,7 @@ void EquationsToSat::simplify(list<ExtendedMonomial>& ret, const list<Monomial>&
     cout << "EquationsToSat::simplify(list<Monomial>& data)" << endl;
     cout << "Original poly:\n" << data << endl;
 #endif
-    BOOST_FOREACH(const Monomial& m, data)
+    for (const auto& m : data)
     ret.push_back(m);
     
     if (cpd.noExtendedMonomial) return;

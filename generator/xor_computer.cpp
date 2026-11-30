@@ -20,7 +20,6 @@
 
 #include "xor_computer.h"
 
-#include <boost/foreach.hpp>
 #include "assert.h"
 
 using std::vector;
@@ -73,9 +72,8 @@ list<vector<Lit> > XOR_permutator::all_combinations(const vector<Lit>& original,
     if (pair) which =  &pre_compute_pair[original.size()];
     else which = &(pre_compute_impair[original.size()]);
 
-    typedef vector<bool> bool_vec;
 
-    BOOST_FOREACH(const bool_vec& v, *which) {
+    for (const auto& v : *which) {
         assert(v.size() == original.size());
         ret_real.push_back(original);
 

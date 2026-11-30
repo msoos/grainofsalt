@@ -26,7 +26,6 @@
 #include <boost/lexical_cast.hpp>
 #include <boost/filesystem/operations.hpp>
 //#include <boost/thread/mutex.hpp>
-#include <boost/foreach.hpp>
 
 #include "mystack.h"
 #include "monomial.h"
@@ -52,6 +51,8 @@ CipherDesc::CipherDesc() :
         , permutateVars(false)
         , propagateFacts(true)
         , cnfDir("satfiles")
+        , writeCNF(true)
+        , writeANF(false)
         , fixed_state_init(false)
 {
 }
@@ -199,10 +200,10 @@ void CipherDesc::set_name(const string& _ciphername)
     check_dont_clash(one_out, tweakable);
     check_dont_clash(zero_out, tweakable);
 
-    BOOST_FOREACH(uint sr, linearizable_sr_during_init)
+    for (const auto& sr : linearizable_sr_during_init)
         if (sr >= sr_num) throw("linearizable_sr_during_init is given an SR that doesn't exist. SR-s start numbering from zero!");
 
-    BOOST_FOREACH(uint sr, linearizable_sr_during_norm)
+    for (const auto& sr : linearizable_sr_during_norm)
         if (sr >= sr_num) throw("linearizable_sr_during_norm is given an SR that doesn't exist. SR-s start numbering from zero!");
 
 
@@ -251,7 +252,7 @@ void CipherDesc::check_within_limits(const vector<vector<uint> >& to_check, cons
 {
     assert(to_check.size() == sr_num);
     for (uint i = 0; i < to_check.size(); i++)
-        BOOST_FOREACH(uint var, to_check[i]) if (var >= sr_size[i])
+        for (const auto& var : to_check[i]) if (var >= sr_size[i])
             throw("In config file, " + name +
                   " has an invalid range: SR" + lexical_cast<string>(i) +
                   " only has a size of " + lexical_cast<string>(sr_size[i]) + "!");
@@ -260,7 +261,7 @@ void CipherDesc::check_within_limits(const vector<vector<uint> >& to_check, cons
 void CipherDesc::check_dont_clash(const vector<vector<uint> >& check1, const vector<vector<uint> >& check2)
 {
     for (uint i = 0; i < check1.size(); i++)
-        BOOST_FOREACH(uint var, check1[i])
+        for (const auto& var : check1[i])
         if (find(check2[i].begin(), check2[i].end(), var) != check2[i].end())
             throw("In config file, one_out, zero_out and tweakable cannot share variables!");
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Differential fuzzer: random cipher descriptions + options -> CNF, checked against an independent simulator.
-# usage: fuzz_cnf.py BINARY [--seed N] [--iters N] [--failures DIR]
+# Differential fuzzer: random cipher descriptions + options -> CNF (directly, or ANF via Bosphorus), checked against an independent simulator.
+# usage: fuzz_cnf.py BINARY [--bosphorus BOSPHORUS] [--seed N] [--iters N] [--failures DIR]
 import argparse, os, random, shutil, subprocess, sys, tempfile, traceback
 from pysat.formula import IDPool
 from pysat.solvers import Solver
@@ -170,7 +170,153 @@ class Failure(Exception):
     pass
 
 
-def run_one(binary, rnd, workdir, ctx):
+class Encoding:
+    """One CNF of an instance. bits[i][p] is SR i's state bit p in it:
+    ("lit", var, inv), ("const", b) or ("free", key, inv)"""
+
+    def __init__(self, name, cnf_path, bits):
+        self.name, self.bits = name, bits
+        self.clauses, self.used = load_cnf(cnf_path)
+        self.solver = Solver(name="cd19", bootstrap_with=self.clauses)
+
+    def assumptions(self, win):
+        """None if win contradicts a constant or an equivalence between state bits"""
+        lits, free = [], {}
+        for i, vs in enumerate(self.bits):
+            for p, e in enumerate(vs):
+                b = win[i][p]
+                if e[0] == "const" and e[1] != b:
+                    return None
+                if e[0] == "free" and free.setdefault(e[1], b ^ e[2]) != b ^ e[2]:
+                    return None
+                if e[0] == "lit" and e[1] in self.used:
+                    lits.append(e[1] if b ^ e[2] else -e[1])
+        return lits
+
+    def sat_with(self, win):
+        a = self.assumptions(win)
+        if a is None:
+            return False
+        self.solver.conf_budget(200000)
+        return self.solver.solve_limited(assumptions=a)
+
+    def enumerate(self, true_win, limit, rnd):
+        """up to limit solutions, projected to the state; bits the CNF does not
+        contain (eliminated by propagation) keep their true value"""
+        # own solver: the blocking clauses must not affect sat_with()
+        s, wins = Solver(name="cd19", bootstrap_with=self.clauses), []
+        for n in range(limit):
+            s.conf_budget(200000)
+            r = s.solve_limited()
+            if r is None or (r is False and n > 0):
+                break
+            if r is False:
+                raise Failure(f"{self.name}: CNF is UNSAT")
+            model = set(l for l in s.get_model() if l > 0)
+            free = {}
+
+            def value(e, b):
+                if e[0] == "const":
+                    return e[1]
+                if e[0] == "free":
+                    return free.setdefault(e[1], rnd.randint(0, 1)) ^ e[2]
+                return ((e[1] in model) ^ e[2]) if e[1] in self.used else b
+
+            wins.append([[value(e, true_win[i][p]) for p, e in enumerate(vs)] for i, vs in enumerate(self.bits)])
+            block = list({-e[1] if e[1] in model else e[1]
+                          for vs in self.bits for e in vs if e[0] == "lit" and e[1] in self.used})
+            if not block:
+                break
+            s.add_clause(block)
+        s.delete()
+        return wins
+
+    def delete(self):
+        self.solver.delete()
+
+
+def check(encs, c, true_win, shift, init, nout, rnd):
+    """every encoding is satisfied by the true state; every solution of every encoding is a
+    preimage of the keystream (independent simulator) and a solution of all the other encodings"""
+    true_ks = c.keystream(true_win, shift, init, nout)
+    found = []
+    for e in encs:
+        if e.sat_with(true_win) is False:
+            raise Failure(f"{e.name}: true state does not satisfy the CNF")
+        for win in e.enumerate(true_win, 8, rnd):
+            if init:
+                for i in range(c.nsr):
+                    for p in c.fixed[i]:
+                        if win[i][p] != true_win[i][p]:
+                            raise Failure(f"{e.name}: model violates fixed bit sr{i}-{p}")
+            if c.keystream(win, shift, init, nout) != true_ks:
+                who = "simulators disagree (model == true state)" if win == true_win else "CNF admits a wrong state"
+                raise Failure(f"{e.name}: {who}\nstate {win}\ntrue  {true_win}")
+            found.append((e, win))
+    for e in encs:
+        for f, win in found:
+            if f is not e and e.sat_with(win) is False:
+                raise Failure(f"solution of {f.name} is not a solution of {e.name}\nstate {win}")
+
+
+def read_state(path, c):
+    out = open(path).read().split()
+    if out == ["UNSAT"]:
+        return None, None
+    pairs = [(int(v), int(b == "true")) for v, b in zip(out[0::2], out[1::2])]
+    if len(pairs) != sum(c.sizes):
+        raise Failure(f"{path}: has {len(pairs)} state bits, expected {sum(c.sizes)}")
+    win, vars_, k = [], [], 0
+    for n in c.sizes:
+        win.append([b for _, b in pairs[k:k + n]])
+        vars_.append([v for v, _ in pairs[k:k + n]])
+        k += n
+    return win, vars_
+
+
+def read_solmap(path):
+    """Bosphorus --solmap: the last line about a variable wins, as in its scripts/map_solution.py"""
+    m = {}
+    for line in open(path):
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == "Internal-ANF-var":
+            m[int(t[1])] = ("cnf", int(t[4]))
+        elif t[0] == "ANF-var-val":
+            m[int(t[1])] = ("set", int(t[3] == "l_True"))
+        elif t[0] == "must-set-ANF-var-to-any":
+            m.setdefault(int(t[1]), ("any",))
+        elif t[0] == "ANF-var":
+            m[int(t[1])] = ("prop", int(t[4]), int(t[6]))
+    return m
+
+
+def resolve(m, v, inv=0, depth=0):
+    if depth > len(m) + 1:
+        raise Failure(f"solmap has a replacement cycle through ANF var {v}")
+    e = m.get(v, ("any",))
+    if e[0] == "cnf":
+        return ("lit", e[1] + 1, inv)
+    if e[0] == "set":
+        return ("const", e[1] ^ inv)
+    if e[0] == "prop":
+        return resolve(m, e[1], inv ^ e[2], depth + 1)
+    return ("free", v, inv)
+
+
+def bosphorus_args(rnd):
+    a = ["--simplify", str(rnd.choice([0, 1])), "--xorcls", str(rnd.choice([0, 0, 1]))]
+    for opt, vals, p in [("--xormaxlen", [0, 3, 4, 6], .3), ("--cutnum", [3, 4, 5, 6, 8], .3),
+                         ("--karn", [0, 4, 8, 12], .3), ("--partner", [0, 1], .3),
+                         ("--factor", [0, 1], .3), ("--quadsplit", [0, 2, 4], .2),
+                         ("--karncluster", [0, 6, 10], .2)]:
+        if rnd.random() < p:
+            a += [opt, str(rnd.choice(vals))]
+    return a
+
+
+def run_one(binary, rnd, workdir, ctx, bosphorus):
     c = Cipher(rnd)
     cdir = os.path.join(workdir, "fz")
     shutil.rmtree(cdir, ignore_errors=True)
@@ -199,6 +345,8 @@ def run_one(binary, rnd, workdir, ctx):
                     ("--permutateVars", .3), ("--permutateClauses", .3), ("--xorclauses", .3)]:
         if rnd.random() < p:
             args.append(flag)
+    fmt = rnd.choice(["both", "both", "anf"]) if bosphorus else rnd.choice(["cnf", "cnf", "both"])
+    args += ["--format", fmt]
 
     outdir = os.path.join(workdir, "out")
     shutil.rmtree(outdir, ignore_errors=True)
@@ -211,52 +359,34 @@ def run_one(binary, rnd, workdir, ctx):
         raise Failure(f"exit code {res.returncode}\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
 
     checked = 0
-    for fn in sorted(os.listdir(outdir)):
-        if not fn.endswith(".cnf"):
+    for name in sorted({f.split(".")[0] for f in os.listdir(outdir)}):
+        base = os.path.join(outdir, name)
+        state_file = base + (".output" if os.path.exists(base + ".cnf") else ".anf.output")
+        true_win, vars_ = read_state(state_file, c)
+        if true_win is None:
             continue
-        out = open(os.path.join(outdir, fn[:-4] + ".output")).read().split()
-        if out == ["UNSAT"]:
-            continue
-        pairs = [(int(v), b == "true") for v, b in zip(out[0::2], out[1::2])]
-        if len(pairs) != total:
-            raise Failure(f"{fn}: .output has {len(pairs)} state bits, expected {total}")
-        true_win, varmap, k = [], [], 0
-        for i in range(c.nsr):
-            true_win.append([int(b) for _, b in pairs[k:k + c.sizes[i]]])
-            varmap.append([v for v, _ in pairs[k:k + c.sizes[i]]])
-            k += c.sizes[i]
-        true_ks = c.keystream(true_win, shift, init, nout)
-        clauses, used = load_cnf(os.path.join(outdir, fn))
-        with Solver(name="cd19", bootstrap_with=clauses) as s:
-            s.conf_budget(200000)
-            r = s.solve_limited(assumptions=[v if b else -v for v, b in pairs if v in used])
-            if r is False:
-                raise Failure(f"{fn}: true state does not satisfy the CNF")
-            for n in range(4):
-                s.conf_budget(200000)
-                r = s.solve_limited()
-                if r is None or (r is False and n > 0):
-                    break
-                if r is False:
-                    raise Failure(f"{fn}: CNF is UNSAT")
-                model = set(l for l in s.get_model() if l > 0)
-                win = [[(1 if v in model else 0) if v in used else
-                        (c.fixed[i].get(p) if c.fixed[i].get(p) is not None and init else true_win[i][p])
-                        for p, v in enumerate(varmap[i])] for i in range(c.nsr)]
-                if init:
-                    for i in range(c.nsr):
-                        for p in c.fixed[i]:
-                            if win[i][p] != true_win[i][p]:
-                                raise Failure(f"{fn}: model violates fixed bit sr{i}-{p}")
-                ks = c.keystream(win, shift, init, nout)
-                if ks != true_ks:
-                    who = "simulators disagree (model == true state)" if win == true_win else "CNF admits a wrong state"
-                    raise Failure(f"{fn}: {who}\nstate {win}\ntrue  {true_win}")
-                block = [-v if v in model else v for vs in varmap for v in vs if v in used]
-                if not block:
-                    break
-                s.add_clause(block)
-        checked += 1
+        encs = []
+        try:
+            if os.path.exists(base + ".cnf"):
+                encs.append(Encoding(name + ".cnf", base + ".cnf", [[("lit", v, 0) for v in vs] for vs in vars_]))
+            if bosphorus and os.path.exists(base + ".anf"):
+                _, anf_vars = read_state(base + ".anf.output", c)
+                bcmd = ctx["bos_cmd"] = [bosphorus, name + ".anf", name + ".bos.cnf", "--solmap", name + ".map",
+                                         "--verb", "0"] + bosphorus_args(rnd)
+                try:
+                    res = subprocess.run(bcmd, cwd=outdir, capture_output=True, text=True, timeout=120)
+                except subprocess.TimeoutExpired:
+                    raise Failure(f"{name}.anf: bosphorus timeout")
+                if res.returncode != 0:
+                    raise Failure(f"{name}.anf: bosphorus exit code {res.returncode}\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
+                m = read_solmap(base + ".map")
+                encs.append(Encoding(name + ".anf via bosphorus", base + ".bos.cnf",
+                                     [[resolve(m, v) for v in vs] for vs in anf_vars]))
+            check(encs, c, true_win, shift, init, nout, rnd)
+        finally:
+            for e in encs:
+                e.delete()
+        checked += len(encs)
     return checked
 
 
@@ -266,15 +396,17 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--iters", type=int, default=100)
     ap.add_argument("--failures", default="fuzz-failures")
+    ap.add_argument("--bosphorus", help="also convert the ANF with this Bosphorus binary and check its CNF")
     a = ap.parse_args()
     binary = os.path.abspath(a.binary)
+    bosphorus = os.path.abspath(a.bosphorus) if a.bosphorus else None
     nfail = ncnf = 0
     with tempfile.TemporaryDirectory() as workdir:
         for it in range(a.iters):
             rnd = random.Random(a.seed * 1000003 + it)
             ctx = {"cmd": []}
             try:
-                ncnf += run_one(binary, rnd, workdir, ctx)
+                ncnf += run_one(binary, rnd, workdir, ctx, bosphorus)
             except Exception as e:
                 msg = e.args[0] if isinstance(e, Failure) else "fuzzer exception\n" + traceback.format_exc()
                 cmd = ctx["cmd"]
@@ -282,7 +414,10 @@ def main():
                 dst = os.path.join(a.failures, f"seed{a.seed}-it{it}")
                 shutil.rmtree(dst, ignore_errors=True)
                 shutil.copytree(workdir, dst)
-                open(os.path.join(dst, "README"), "w").write(f"{msg}\n\ncd {dst} && {' '.join(cmd)}\n")
+                repro = f"cd {dst} && {' '.join(cmd)}\n"
+                if "bos_cmd" in ctx:
+                    repro += f"cd {dst}/out && {' '.join(ctx['bos_cmd'])}\n"
+                open(os.path.join(dst, "README"), "w").write(f"{msg}\n\n{repro}")
                 print(f"FAIL seed={a.seed} it={it}: {msg.splitlines()[0]}", flush=True)
     print(f"seed={a.seed}: {a.iters} ciphers, {ncnf} CNFs checked, {nfail} failures")
     sys.exit(nfail != 0)

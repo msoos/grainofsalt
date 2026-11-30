@@ -20,7 +20,6 @@
 
 #include "assert.h"
 #include <boost/lexical_cast.hpp>
-#include <boost/foreach.hpp>
 #include <algorithm>
 #include <iostream>
 #include <map>
@@ -163,7 +162,7 @@ void FuncDataHolder::calculate_sr_feedback_reversed_s(const vector<FunctionData>
         
         map<const uint, DataElement* const> changeable;
         FunctionData tmp(normal[i]);
-        BOOST_FOREACH(list<DataElement>& l, tmp.functiondata) {
+        for (auto& l : tmp.functiondata) {
             if (l.size() > 1) continue;
             DataElement& d = *l.begin();
             if (d.type == sr_type && d.index == 0)

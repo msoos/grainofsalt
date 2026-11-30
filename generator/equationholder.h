@@ -55,6 +55,7 @@ public:
     const list<Equation>& get_equations() const;
     bs::path get_stats_dir() const;
     const map<uint, uint>& get_same_vars() const;
+    void print_anf(const string& filename, const vector<uint>& state_vars) const;
     
 
 private:

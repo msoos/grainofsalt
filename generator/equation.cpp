@@ -20,7 +20,6 @@
 #include "equation.h"
 
 #include "string.h"
-#include <boost/foreach.hpp>
 
 //#define DEBUG
 

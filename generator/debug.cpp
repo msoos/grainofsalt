@@ -24,7 +24,6 @@
 #include "defines.h"
 #include <gmp.h>
 #include <fstream>
-#include <boost/foreach.hpp>
 #include <string>
 using std::string;
 
@@ -94,7 +93,7 @@ vector<bool> Debug::stringToBool(const string& str)
 }
 
 void make_lowercase(std::string& s) {
-    BOOST_FOREACH(char& c, s)
+    for (auto& c : s)
         c = std::tolower(c);
 }
 

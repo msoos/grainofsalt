@@ -57,6 +57,7 @@ public:
     void printAttribs();
     uint get_mixed_var(const uint var) const;
     static bs::path get_satfile_dir();
+    static void create_satfile_dir();
     
     void print_satfile(const string name, const map<uint, uint>& same_vars);
     

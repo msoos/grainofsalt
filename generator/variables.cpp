@@ -9,7 +9,6 @@
 #include "variables.h"
 #include "assert.h"
 #include <boost/lexical_cast.hpp>
-#include <boost/foreach.hpp>
 #include <boost/concept_check.hpp>
 
 using boost::lexical_cast;
@@ -74,8 +73,7 @@ vector<uint> Variables::get_array(const element_type type, const uint which_of_t
 
 string Variables::get_varname_from_varnum(const uint var) const
 {
-    typedef pair<ExtendedElement, VarArrayData> mypair;
-    BOOST_FOREACH(const mypair& p, arrays) {
+    for (const auto& p : arrays) {
         if (var >= p.second.var_start && var < p.second.var_end) {
             stringstream ss;
             ss << DataElement(p.first.type, p.first.which_of_type, var - p.second.var_start);
@@ -83,15 +81,13 @@ string Variables::get_varname_from_varnum(const uint var) const
         }
     }
     
-    typedef pair<ExtendedMonomial, Var> mypair2;
-    BOOST_FOREACH(const mypair2& p, extmonos) if (p.second == var) {
+    for (const auto& p : extmonos) if (p.second == var) {
         stringstream ss;
         ss << p.first;
         return ss.str();
     }
 
-    typedef pair<vector<Lit>, Var> mypair3;
-    BOOST_FOREACH(const mypair3& p, cutxors) if (p.second == var) {
+    for (const auto& p : cutxors) if (p.second == var) {
         stringstream ss;
         ss << "cut-xor-var";
         return ss.str();
@@ -107,8 +103,7 @@ bool Variables::var_is_internal(const uint var) const
 
 DataElement Variables::get_type_from_var(const uint var) const
 {
-    typedef pair<ExtendedElement, VarArrayData> mypair;
-    BOOST_FOREACH(const mypair& p, arrays) {
+    for (const auto& p : arrays) {
         if (var >= p.second.var_start && var < p.second.var_end)
             return DataElement(p.first.type, p.first.which_of_type, var - p.second.var_start);
     }

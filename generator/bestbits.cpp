@@ -22,7 +22,6 @@
 #include <boost/thread/thread.hpp>
 #include <boost/spirit/home/classic/core.hpp>
 #include <boost/lexical_cast.hpp>
-#include <boost/foreach.hpp>
 #include <fstream>
 
 #include "bestbits.h"
@@ -85,7 +84,7 @@ void BestBits::write_best_bits_file() const
     file.open( filename.string().c_str());
     if (!file.is_open())
         throw("Cannot open best bits file (" + filename.string() + ") for writing!");
-    BOOST_FOREACH(const DataElement& v, varstoguess)
+    for (const auto& v : varstoguess)
         file << v << endl;
 
     file.close();
@@ -133,13 +132,13 @@ void BestBits::reload_best_bits()
     }
 
     if (cpd.init_clock > 0) {
-        BOOST_FOREACH(const DataElement& v, varstoguess) {
+        for (const auto& v : varstoguess) {
             if (var_in_impossible_position(v))
                 throw("Wrong best bits file - tweakable/one_out/zero_out bits are in best-bits!");
         }
     }
 
-    BOOST_FOREACH(const DataElement& v, varstoguess) {
+    for (const auto& v : varstoguess) {
         if (v.index < cpd.sr_shift[v.which_of_type])
             throw("The best bits file contains bits for SR" + lexical_cast<string>(v.which_of_type) + " that are smaller than the shift(" + lexical_cast<string>(cpd.sr_shift[v.which_of_type]) + "). This is not supported, and in any case, it probably is a bad idea - the solving will be slower");
         if (v.index >= cpd.sr_shift[v.which_of_type] + cpd.sr_size[v.which_of_type])

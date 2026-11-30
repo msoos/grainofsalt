@@ -68,6 +68,7 @@ int main(int argc, char *argv[])
     ("stats", "Print statistics to directory 'stats'")
     ("verbose", "Print verbose messages. E.g. functions used, bits set, etc.")
     ("cnfDir", po::value<string>(), string("Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'").c_str())
+    ("format", po::value<string>(), "cnf, anf or both. 'anf' writes Bosphorus-format ANF (X.anf), with the state in X.anf.output. Default is cnf")
     ("linearize", "If set, linearizeable shift registers will be linearized, i.e. its feedback function will be calculated from the same set of reference state bits. Default is not to do this.")
     ("permutateVars", "If set, variables will be permutated in the generated CNF")
     ("permutateClauses", "If set, clauses will be permutated in teh generated CNF(s)")
@@ -260,6 +261,16 @@ int main(int argc, char *argv[])
             cout << "Explicit directory name not given for CNF files. Using default " << cpd.cnfDir << endl;
         }
 
+        if (vm.count("format")) {
+            const string f = vm["format"].as<string>();
+            if (f != "cnf" && f != "anf" && f != "both") {
+                cout << "Option --format must be cnf, anf or both" << endl;
+                return 1;
+            }
+            cpd.writeCNF = (f != "anf");
+            cpd.writeANF = (f != "cnf");
+        }
+
         if (vm.count("debug")) {
             if (genDeterBits) {
                 cout << "When generating the best deterministic help bit, debug mode cannot be turned on!" << endl;
@@ -315,7 +326,7 @@ int main(int argc, char *argv[])
                 grain.debug(howmany);
             }
             
-            std::cout << "Outputted " << howmany << " CNF file(s) to " << cpd.cnfDir << endl;
+            std::cout << "Outputted " << howmany << " problem(s) to " << cpd.cnfDir << endl;
         }
         
             

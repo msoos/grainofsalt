@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <vector>
 #include <map>
+#include <functional>
 #include <gmp.h>
 
 #include "debug.h"
@@ -108,15 +109,8 @@ private:
     vector<bool> get_output(const uint which, const map<DataElement, bool>& given_data) const;
     void print_outputs_and_states(const map<DataElement, bool>& given_data, const vector<vector<bool> >& sr_state, const vector<vector<bool> >& filter_state) const;
 
-    /**
-    @brief Check that the important part of the state found by the solver is in fact correct. 
-    
-    The checked part of the state that is at shift... shift+state_size
-    @param sr the shift register whose content we must check
-    @param hex_state the state that is expected
-    @param S the solver that contains the solution
-    */
-    void check_found_state(ofstream& file, const SolverAttrib& solverAttrib, const EquationHolder& eqHolder, const vector<bool>& hex_state, const uint sr) const;
+    vector<uint> state_vars(const EquationHolder& eqHolder, const uint sr) const;
+    void write_state_file(const string& filename, const vector<vector<bool> >& sr_state, const bool good_guess, const EquationHolder& eqHolder, const std::function<uint(uint)>& var_map) const;
     void check_found_state2(const vector<lbool>& output, const SolverAttrib& solverAttrib, const EquationHolder& eqHolder, const vector<bool>& hex_state, const uint sr) const;
     vector<lbool> readOutput(const string filename);
     void randomize_tweak();

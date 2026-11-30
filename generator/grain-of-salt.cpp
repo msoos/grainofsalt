@@ -20,7 +20,6 @@
 
 #include "assert.h"
 #include "string.h"
-#include <boost/foreach.hpp>
 #include <boost/lexical_cast.hpp>
 #include <iomanip>
 
@@ -99,7 +98,7 @@ double GrainOfSalt::debug(const uint num)
             print_outputs_and_states(given_data, sr_state, filter_state);
 
         EquationHolder eqHolder;
-        BOOST_FOREACH(const DataElement& v, bestBits.varstoguess) switch (v.type) {
+        for (const auto& v : bestBits.varstoguess) switch (v.type) {
         case sr_type:
             given_data[v] = sr_state[v.which_of_type][v.index];
             break;
@@ -157,7 +156,7 @@ bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHold
     add_tweakable_to_given_data(given_data);
 
     bool good_guess = true;
-    BOOST_FOREACH(const DataElement& v, bestBits.varstoguess) {
+    for (const auto& v : bestBits.varstoguess) {
         assert(v.type == sr_type);
         bool toguess = mtrand.randInt(1);
         if (sr_state[v.which_of_type][v.index] != toguess)
@@ -170,18 +169,12 @@ bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHold
     bool printed_file = one_test(solverAttrib, eqHolder, given_data);
 
     if (printed_file) {
-        boost::filesystem::path filename = SolverAttrib::get_satfile_dir();
-        filename /= cnf_filename(given_data) + ".output";
-        ofstream file;
-        file.open(filename.string().c_str());
-        
-        if (good_guess) {
-            for (uint i = 0; i < cpd.sr_num; i++)
-                check_found_state(file, solverAttrib, eqHolder, sr_state[i], i);
-        } else {
-            file << "UNSAT" << endl;
-        }
-        file.close();
+        const string base = (SolverAttrib::get_satfile_dir() / cnf_filename(given_data)).string();
+        if (cpd.writeCNF)
+            write_state_file(base + ".output", sr_state, good_guess, eqHolder,
+                             [&](uint v) { return solverAttrib.get_mixed_var(v) + 1; });
+        if (cpd.writeANF)
+            write_state_file(base + ".anf.output", sr_state, good_guess, eqHolder, [](uint v) { return v; });
     }
     
     return printed_file;
@@ -196,7 +189,7 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
             cout << "SR" << i << " shift: " << cpd.sr_shift[i] << endl;
         for (uint i = 0; i < cpd.sr_num; i++) {
             uint guessed = 0;
-            BOOST_FOREACH(const DataElement& v, bestBits.varstoguess)
+            for (const auto& v : bestBits.varstoguess)
             if (v.which_of_type == i) guessed++;
             cout << "SR" << i << " help bits: " << guessed << "/" << cpd.sr_size[i];
             if (( !cpd.one_out[i].empty()
@@ -252,18 +245,32 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
     eqHolder.remove_unneeded();
     if (cpd.print_stats) eqHolder.print_equations();
 
+    cnfNum++;
+    if (cpd.writeANF) {
+        vector<uint> show;
+        for (uint i = 0; i < cpd.sr_num; i++) {
+            const vector<uint> v = state_vars(eqHolder, i);
+            show.insert(show.end(), v.begin(), v.end());
+        }
+        std::sort(show.begin(), show.end());
+        show.erase(std::unique(show.begin(), show.end()), show.end());
+
+        SolverAttrib::create_satfile_dir();
+        const string name = cnf_filename(given_data) + ".anf";
+        eqHolder.print_anf((SolverAttrib::get_satfile_dir() / name).string(), show);
+        std::cout << "File output: " << name << std::endl;
+    }
+
     EquationsToSat eqToSat(eqHolder.get_equations(), solverAttrib);
     difficulty = eqToSat.convert();
-    
-    cnfNum++;
-    solverAttrib.print_satfile(cnf_filename(given_data) + ".cnf", eqHolder.get_same_vars());
+    if (cpd.writeCNF)
+        solverAttrib.print_satfile(cnf_filename(given_data) + ".cnf", eqHolder.get_same_vars());
     return true;
 }
 
 void GrainOfSalt::add_given_data(const map<DataElement, bool>& given_data, EquationHolder& eqHolder) const
 {
-    typedef pair<DataElement, bool> mypair;
-    BOOST_FOREACH(const mypair& g, given_data) {
+    for (const auto& g : given_data) {
         eqHolder.add_eq(
             DataElement(help_type, g.first.which_of_type, std::numeric_limits<unsigned int>::max())
             , Monomial(cpd.vars.get_array_var(g.first), false)
@@ -283,11 +290,11 @@ vector<vector<bool> > GrainOfSalt::generate_random_state(const uint state_init) 
 
     if (cpd.init_clock > 0) {
         for (uint i = 0; i < cpd.sr_num; i++) {
-            BOOST_FOREACH(uint var, cpd.zero_out[i])
+            for (const auto& var : cpd.zero_out[i])
                 sr_state[i][var] = 0;
-            BOOST_FOREACH(uint var, cpd.one_out[i])
+            for (const auto& var : cpd.one_out[i])
                 sr_state[i][var] = 1;
-            BOOST_FOREACH(uint var, cpd.tweakable[i])
+            for (const auto& var : cpd.tweakable[i])
                 sr_state[i][var] = tweak[i][var];
         }
     }
@@ -324,14 +331,28 @@ void GrainOfSalt::check_found_state2(const vector<lbool>& output, const SolverAt
     }
 }
 
-void GrainOfSalt::check_found_state(ofstream& file, const SolverAttrib& solverAttrib, const EquationHolder& eqHolder, const vector<bool>& hex_state, const uint sr) const
+vector<uint> GrainOfSalt::state_vars(const EquationHolder& eqHolder, const uint sr) const
 {
-    //lbool good = l_True;
+    vector<uint> ret;
     for (uint i = cpd.sr_shift[sr]; i < cpd.sr_size[sr] + cpd.sr_shift[sr]; i++) {
-        uint var = cpd.vars.get_array_var(sr_type, sr, i);
-        if (eqHolder.get_same_vars().find(var) != eqHolder.get_same_vars().end())
-            var = eqHolder.get_same_vars().find(var)->second;
-        file << solverAttrib.get_mixed_var(var)+1 << "\t" << std::boolalpha << hex_state[i] << endl;
+        const uint var = cpd.vars.get_array_var(sr_type, sr, i);
+        const map<uint, uint>::const_iterator it = eqHolder.get_same_vars().find(var);
+        ret.push_back(it == eqHolder.get_same_vars().end() ? var : it->second);
+    }
+    return ret;
+}
+
+void GrainOfSalt::write_state_file(const string& filename, const vector<vector<bool> >& sr_state, const bool good_guess, const EquationHolder& eqHolder, const std::function<uint(uint)>& var_map) const
+{
+    ofstream file(filename.c_str());
+    if (!good_guess) {
+        file << "UNSAT" << endl;
+        return;
+    }
+    for (uint sr = 0; sr < cpd.sr_num; sr++) {
+        const vector<uint> vars = state_vars(eqHolder, sr);
+        for (uint i = 0; i < vars.size(); i++)
+            file << var_map(vars[i]) << "\t" << std::boolalpha << sr_state[sr][cpd.sr_shift[sr] + i] << endl;
     }
 }
 
@@ -347,13 +368,13 @@ vector<bool> GrainOfSalt::get_output(const uint which, const map<DataElement, bo
 void GrainOfSalt::add_tweakable_to_given_data(map<DataElement, bool>& given_data) const
 {
     if (cpd.init_clock > 0) for (uint i = 0; i < cpd.sr_num; i++) {
-        BOOST_FOREACH(const uint state, cpd.one_out[i])
+        for (const auto& state : cpd.one_out[i])
             given_data[DataElement(sr_type, i, state)] = true;
 
-        BOOST_FOREACH(const uint state, cpd.zero_out[i])
+        for (const auto& state : cpd.zero_out[i])
             given_data[DataElement(sr_type, i, state)] = false;
 
-        BOOST_FOREACH(const uint state, cpd.tweakable[i])
+        for (const auto& state : cpd.tweakable[i])
             given_data[DataElement(sr_type, i, state)] = tweak[i][state];
     }
 }

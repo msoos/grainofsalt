@@ -19,7 +19,6 @@
  ***************************************************************************/
 
 #include "assert.h"
-#include <boost/foreach.hpp>
 #include <boost/lexical_cast.hpp>
 #include "limits.h"
 
@@ -39,9 +38,9 @@ OutputMaker::OutputMaker(const FuncDataHolder& _dataHolder) :
 
 void OutputMaker::create_poly_from_function(const uint time, Polynomial& final_poly, const FunctionData& function) const
 {
-    BOOST_FOREACH(const list<DataElement>& elemlist, function.functiondata) {
+    for (const auto& elemlist : function.functiondata) {
         Monomial mono;
-        BOOST_FOREACH(const DataElement& elem, elemlist) {
+        for (const auto& elem : elemlist) {
             assert(!(elem.type == filter_type && elem.index != 0));
             assert(elem.type != output_type);
             mono *= make_pair(cpd.vars.get_array_var(elem.type, elem.which_of_type, elem.index + time), false);

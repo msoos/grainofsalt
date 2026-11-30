@@ -65,9 +65,27 @@ Most important options (see `./grainofsalt --help` for all):
 | `--init yes` | include the cipher's initialisation phase |
 | `--xorclauses` | emit native XOR clauses (`x ...` lines) for CryptoMiniSat |
 | `--karnaugh N` | use Karnaugh-map minimisation for functions with up to N monomials |
+| `--format F` | `cnf` (default), `anf` or `both` |
 
 Settings that give reasonably hard but solvable instances are listed in
 [`build/good_default_options.txt`](build/good_default_options.txt).
+
+### ANF output and Bosphorus
+
+`--format anf` (or `both`) writes each instance's equations as `X.anf` in the
+ANF format of [Bosphorus](https://github.com/meelgroup/bosphorus), with the
+true state in `X.anf.output` as `ANF-variable  true|false` lines and the state
+variables as the projection set (`c p show ... END`). Bosphorus can then
+simplify it and write CNF or CNF-XOR:
+
+```sh
+bosphorus X.anf X.cnf --solmap X.map               # simplify, then write CNF
+bosphorus X.anf X.cnf --simplify 0                 # plain conversion
+bosphorus X.anf X.cnf --xorcls 1                   # CNF-XOR
+```
+
+The ANF is written after Grain of Salt's own fact propagation; add
+`--nopropagate` to leave all simplification to Bosphorus.
 
 ## Describing a cipher
 
@@ -100,11 +118,13 @@ when one state bit is flipped.
 `tests/fuzz_cnf.py` fuzzes the whole pipeline with random small ciphers and
 random option combinations. Each CNF must be satisfied by the true state, and
 every solution it admits must produce the same keystream in an independent
-Python simulator of the cipher. Failing cases are saved to `fuzz-failures/`
-with a command line to reproduce them:
+Python simulator of the cipher. With `--bosphorus PATH` it also converts the
+ANF with Bosphorus under random options, and checks that every solution of
+either CNF is a solution of the other. Failing cases are saved to
+`fuzz-failures/` with command lines to reproduce them:
 
 ```sh
-seq 1 16 | xargs -P 16 -I{} tests/fuzz_cnf.py build/grainofsalt --seed {} --iters 500
+seq 1 16 | xargs -P 16 -I{} tests/fuzz_cnf.py build/grainofsalt --seed {} --iters 500 [--bosphorus PATH]
 ```
 
 ## License

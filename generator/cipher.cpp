@@ -19,7 +19,6 @@
  ***************************************************************************/
 
 #include "assert.h"
-#include <boost/foreach.hpp>
 
 #include "cipher.h"
 #include "defines.h"
@@ -35,9 +34,9 @@ bool Cipher::calc_func(const uint time, const vector<vector<bool> >& sr_state, c
     assert(filter_state.size() == cpd.filter_num);
     bool ret = data.inverted;
 
-    BOOST_FOREACH(const list<DataElement>& elemlist, data.functiondata) {
+    for (const auto& elemlist : data.functiondata) {
         bool part = true;
-        BOOST_FOREACH(const DataElement& elem, elemlist) switch (elem.type) {
+        for (const auto& elem : elemlist) switch (elem.type) {
         case sr_type:
             assert(elem.which_of_type < cpd.sr_num);
             assert(sr_state[elem.which_of_type].size() > elem.index + time);

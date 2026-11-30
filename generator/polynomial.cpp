@@ -6,7 +6,6 @@
  */
 
 #include <algorithm>
-#include <boost/foreach.hpp>
 #include "assert.h"
 #include "string.h"
 #include "limits.h"
@@ -403,7 +402,7 @@ bool Polynomial::evaluate(mpz_t& set) const
 {
     bool final = inverted;
 
-    BOOST_FOREACH(const Monomial& m, monos) {
+    for (const auto& m : monos) {
         final ^= m.evaluate(set);
 #ifdef VERBOSE_DEBUG
         cout << "mono eval:" << m.evaluate(set) << endl;
@@ -443,7 +442,7 @@ void Polynomial::get_all_vars(vector<uint>& ret) const
 void Polynomial::get_all_vars(mpz_t& all_vars) const
 {
     mpz_set_ui(all_vars, 0);
-    BOOST_FOREACH(const Monomial& m, monos)
+    for (const auto& m : monos)
         mpz_ior(all_vars, all_vars, m.get_all_vars());
 }
 
@@ -462,7 +461,7 @@ uint Polynomial::get_num_vars() const
 
 bool Polynomial::simpleXOR() const
 {
-    BOOST_FOREACH(const Monomial& m, monos)
+    for (const auto& m : monos)
         if (m.deg() > 1) return false;
 
     return true;
@@ -481,7 +480,7 @@ bool Polynomial::empty() const
 uint Polynomial::sum_mono_deg() const
 {
     uint ret = 0;
-    BOOST_FOREACH(const Monomial& m, monos)
+    for (const auto& m : monos)
         ret += m.deg();
 
     return ret;
@@ -499,7 +498,7 @@ const list<Monomial>& Polynomial::get_monos() const
 
 void Polynomial::add_monomial_distribution(vector<uint>& distrib) const
 {
-    BOOST_FOREACH(const Monomial& m, monos) {
+    for (const auto& m : monos) {
         uint deg = m.deg();
         if (deg >= distrib.size()) distrib.resize(deg+1, 0);
         distrib[deg]++;
