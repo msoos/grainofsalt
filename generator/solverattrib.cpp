@@ -4,7 +4,7 @@
 #include "equationholder.h"
 
 #include <boost/lexical_cast.hpp>
-#include <boost/filesystem/operations.hpp>
+#include <filesystem>
 #include <fstream>
 #include <algorithm>
 #include <set>
@@ -71,8 +71,8 @@ void SolverAttrib::permutateClauses()
 
 void SolverAttrib::create_dir_of(const string& file)
 {
-    const bs::path dir = bs::path(file).parent_path();
-    if (!dir.empty() && !bs::exists(dir) && !bs::create_directories(dir)) {
+    const fs::path dir = fs::path(file).parent_path();
+    if (!dir.empty() && !fs::exists(dir) && !fs::create_directories(dir)) {
         std::cout << "Could not create directory " << dir << ". Exiting." << std::endl;
         exit(-1);
     }
@@ -252,9 +252,9 @@ void SolverAttrib::addClause(vector<Lit>& lits, const uint clause_group, const s
     clauses.push_back(Clause(lits, clause_group, desc));
 }
 
-bs::path SolverAttrib::get_satfile_dir()
+fs::path SolverAttrib::get_satfile_dir()
 {
-    return bs::absolute(cpd.cnfDir, bs::initial_path());
+    return fs::absolute(cpd.cnfDir);
 }
 
 void Clause::add(ofstream& satfile) const

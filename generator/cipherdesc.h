@@ -26,14 +26,14 @@
 #include <string>
 #include <boost/spirit/home/classic/core.hpp>
 #include <boost/spirit/home/classic/actor.hpp>
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 #include <boost/thread/thread.hpp>
 
 #include "MersenneTwister.h"
 #include "variables.h"
 
 using namespace boost::spirit::classic;
-namespace bs = boost::filesystem;
+namespace fs = std::filesystem;
 using std::stack;
 using std::vector;
 using std::string;
@@ -53,7 +53,7 @@ public:
 
     void set_name(const string& _ciphername); ///<Sets the name of the cipher description file, and reads the file
     void set_shift(uint which_sr, uint to_what); ///<Set the shifting of the cipher's shift registers
-    bs::path get_cipher_path() const; ///<Returns the path of the cipher's description file
+    fs::path get_cipher_path() const; ///<Returns the path of the cipher's description file
 
     //----------------------------------------
     //Cipher-related variables

@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake libboost-filesystem-dev libboost-program-options-dev libgmp-dev cryptominisat
+          sudo apt-get install -y cmake libboost-dev libgmp-dev cryptominisat
 
       - name: Build
         working-directory: build

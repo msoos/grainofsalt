@@ -22,8 +22,9 @@
 #include <algorithm>
 #include <math.h>
 #include <fstream>
-#include <boost/lexical_cast.hpp>
-#include <boost/program_options.hpp>
+#include <charconv>
+#include <sstream>
+#include "argparse.hpp"
 
 #include "grain-of-salt.h"
 #include "extendedmonomial.h"
@@ -35,59 +36,93 @@
 #include "time.h"
 #include "solverattrib.h"
 
-using boost::lexical_cast;
 using std::cout;
 using std::endl;
-namespace po = boost::program_options;
 
 /**
 \author Mate Soos
 \mainpage Grain-of-salt an automated stream-cipher problem generator
 */
 
+template<class T> static T parse_opt(const std::string& s) {
+    if constexpr (std::is_same_v<T, std::string>) {
+        return s;
+    } else if constexpr (std::is_integral_v<T>) {
+        T val{};
+        auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), val);
+        if (ec == std::errc::result_out_of_range) throw std::invalid_argument("integer out of range: " + s);
+        if (ec != std::errc{}) throw std::invalid_argument("not an integer: " + s);
+        if (ptr != s.data() + s.size()) throw std::invalid_argument("trailing characters in integer: " + s);
+        return val;
+    } else {
+        static_assert(sizeof(T) == 0, "parse_opt: unsupported option type");
+    }
+}
+
+argparse::ArgumentParser program("grainofsalt", "", argparse::default_arguments::help);
+
+template<typename T>
+void add_arg(const char* name, T& var, const char* hhelp) {
+    program.add_argument(name)
+        .action([&var](const std::string& a) { var = parse_opt<T>(a); })
+        .help(hhelp);
+}
+void myflag(const char* name, int& var, const char* hhelp) {
+    program.add_argument(name)
+        .action([&var](const auto&) { var = 1; })
+        .flag()
+        .help(hhelp);
+}
+
 int main(int argc, char *argv[])
 {
-    // Declare the supported options.
-    po::options_description desc("Allowed options");
-    desc.add_options()
-    ("help,h", "produce help message")
-    ("crypto", po::value<string>(), "cryptographic function to simulate: the name of a cipher description directory in the current directory, or a path to one")
-    ("outputs", po::value<int>(), "set number of output bits produced")
-    ("karnaugh", po::value<int>(), "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is 0, i.e. by default karnaugh is not used")
-    ("xorcut", po::value<int>(), "set maximum length after which the XOR is cut into at least 2 pieces. Default is 7")
-    ("noextmonomials","if set, extended monomials will not be used")
-    ("init", po::value<string>(), "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated")
-    ("base-shift", po::value<string>(), "Controls the base shifting. Can only be used to control the reference state variables")
-    ("deterBits", po::value<int>(), "Set thie many of the variables that have been determined to be 'best bits' to use when generating the cipher")
-    ("genDeterBits", po::value<int>(), "Generate the given number of deterministic bits through a greedy randomised algorithm. NOTE: if the file has already been generated, it will be removed!")
-    ("probBits", po::value<int>(), "Set this many reference state variables randomly")
-    ("xorclauses", "Use XOR clauses as per CryptoMiniSat (xors will not be cut)")
-    ("seed", po::value<int>(), "Seed can be given to generate different CNFs with different runs of the executable. Default is 0")
-    ("debug", "If set, all CNF-s will be Satisfiable, since the help bits given will all be correct")
-    ("num", po::value<int>(), "The number of problem instances to generate. Default is 1")
-    ("stats", "Print statistics to directory 'stats'")
-    ("verbose", "Print verbose messages. E.g. functions used, bits set, etc.")
-    ("cnfDir", po::value<string>(), string("Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'").c_str())
-    ("outname", po::value<string>(), "Write the files of instance n to OUTNAME-n.cnf, OUTNAME-n.output etc. instead of names made from the parameters")
-    ("format", po::value<string>(), "cnf, anf or both. 'anf' writes Bosphorus-format ANF (X.anf), with the state in X.anf.output. Default is cnf")
-    ("linearize", "If set, linearizeable shift registers will be linearized, i.e. its feedback function will be calculated from the same set of reference state bits. Default is not to do this.")
-    ("permutateVars", "If set, variables will be permutated in the generated CNF")
-    ("permutateClauses", "If set, clauses will be permutated in teh generated CNF(s)")
-    ("nopropagate", "If set, facts will not be propagated at the ANF level. Expect slower solving.")
-    ;
-    
+    string crypto, init_opt, base_shift, format, outname;
+    int outputs = 0, num = 1;
+    uint karnaugh = 0, xorcut = 7, deter_bits = 0, gen_deter_bits = 0, prob_bits = 0, seed = 0;
+    int noextmonomials = 0, xorclauses = 0, debug = 0, stats = 0, verbose = 0, linearize = 0;
+    int permutate_vars = 0, permutate_clauses = 0, nopropagate = 0;
+    const string cnfdir_help = "Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'";
+
+    add_arg("--crypto", crypto, "cryptographic function to simulate: the name of a cipher description directory in the current directory, or a path to one");
+    add_arg("--outputs", outputs, "set number of output bits produced");
+    add_arg("--karnaugh", karnaugh, "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is 0, i.e. by default karnaugh is not used");
+    add_arg("--xorcut", xorcut, "set maximum length after which the XOR is cut into at least 2 pieces. Default is 7");
+    myflag("--noextmonomials", noextmonomials, "if set, extended monomials will not be used");
+    add_arg("--init", init_opt, "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated");
+    add_arg("--base-shift", base_shift, "Controls the base shifting. Can only be used to control the reference state variables");
+    add_arg("--deterBits", deter_bits, "Set thie many of the variables that have been determined to be 'best bits' to use when generating the cipher");
+    add_arg("--genDeterBits", gen_deter_bits, "Generate the given number of deterministic bits through a greedy randomised algorithm. NOTE: if the file has already been generated, it will be removed!");
+    add_arg("--probBits", prob_bits, "Set this many reference state variables randomly");
+    myflag("--xorclauses", xorclauses, "Use XOR clauses as per CryptoMiniSat (xors will not be cut)");
+    add_arg("--seed", seed, "Seed can be given to generate different CNFs with different runs of the executable. Default is 0");
+    myflag("--debug", debug, "If set, all CNF-s will be Satisfiable, since the help bits given will all be correct");
+    add_arg("--num", num, "The number of problem instances to generate. Default is 1");
+    myflag("--stats", stats, "Print statistics to directory 'stats'");
+    myflag("--verbose", verbose, "Print verbose messages. E.g. functions used, bits set, etc.");
+    add_arg("--cnfDir", cpd.cnfDir, cnfdir_help.c_str());
+    add_arg("--outname", outname, "Write the files of instance n to OUTNAME-n.cnf, OUTNAME-n.output etc. instead of names made from the parameters");
+    add_arg("--format", format, "cnf, anf or both. 'anf' writes Bosphorus-format ANF (X.anf), with the state in X.anf.output. Default is cnf");
+    myflag("--linearize", linearize, "If set, linearizeable shift registers will be linearized, i.e. its feedback function will be calculated from the same set of reference state bits. Default is not to do this.");
+    myflag("--permutateVars", permutate_vars, "If set, variables will be permutated in the generated CNF");
+    myflag("--permutateClauses", permutate_clauses, "If set, clauses will be permutated in teh generated CNF(s)");
+    myflag("--nopropagate", nopropagate, "If set, facts will not be propagated at the ANF level. Expect slower solving.");
+
     for (int i = 0; i < argc; i++) {
         cpd.commandlineParams += string(argv[i]);
         if (i+1 != argc) cpd.commandlineParams += " ";
     }
-    
-    po::variables_map vm;
+
     try {
-        po::store(po::parse_command_line(argc, argv, desc), vm);
-        po::notify(vm);
-    } catch (boost::exception_detail::clone_impl<boost::exception_detail::error_info_injector<boost::program_options::unknown_option> >& c) {
-        cout << "Some option you gave was wrong. Please give '--help' to get help" << endl;
+        program.parse_args(argc, argv);
+    } catch (const std::exception& err) {
+        cout << err.what() << endl << "Please give '--help' to get help" << endl;
         return 1;
+    }
+    if (program.is_used("--help")) {
+        cout << "Generates CNF/ANF problems from stream ciphers" << endl << endl
+             << "grainofsalt --crypto CIPHER --outputs N [options]" << endl << endl
+             << program << endl;
+        return 0;
     }
 
     uint bits_of_help = 0;
@@ -98,53 +133,35 @@ int main(int argc, char *argv[])
     bool speed_test = true;
 
     try {
-        if (vm.count("help")) {
-            cout << desc << "\n";
-            return 1;
-        }
-
-        if (vm.count("outputs")) {
-            cpd.outputs = vm["outputs"].as<int>();
+        if (program.is_used("--outputs")) {
+            cpd.outputs = outputs;
             cout << "Number of outputs set to " << cpd.outputs << endl;
         } else {
             cout << "Number of outputs was not set. You must set it with --outputs NUM. Exiting\n";
             return 1;
         }
 
-        if (vm.count("karnaugh")) {
-            cpd.max_karnaugh_table = vm["karnaugh"].as<int>();
-        } else {
-            cpd.max_karnaugh_table = 0;
-        }
+        cpd.max_karnaugh_table = karnaugh;
         cout << "Cut-off for karnaugh-table optimisation: " << cpd.max_karnaugh_table << endl;
 
-        if (vm.count("noextmonomials")) {
-            cpd.noExtendedMonomial = true;
-            cout << "Extended monomials not used" << endl;
-        } else {
-            cpd.noExtendedMonomial = false;
-            cout << "Extended monomials used" << endl;
-        }
+        cpd.noExtendedMonomial = noextmonomials;
+        cout << (noextmonomials ? "Extended monomials not used" : "Extended monomials used") << endl;
 
-        if (vm.count("xorcut")) {
-            cpd.xor_cut_len= vm["xorcut"].as<int>();
-        } else {
-            cpd.xor_cut_len= 7;
-        }
+        cpd.xor_cut_len = xorcut;
         cout << "xor-cut set at:" << cpd.xor_cut_len << endl;
 
-        if (vm.count("crypto")) {
-            cpd.set_name(vm["crypto"].as<string>());
-            cout << "Loading crypto functions from directory '" << vm["crypto"].as<string>() << "'" << endl;
+        if (program.is_used("--crypto")) {
+            cpd.set_name(crypto);
+            cout << "Loading crypto functions from directory '" << crypto << "'" << endl;
         } else {
             cout << "Option --crypto=NAME must be set!" << endl;
             return 1;
         }
 
-        if (vm.count("init")) {
-            if (vm["init"].as<string>() == "yes") {
+        if (program.is_used("--init")) {
+            if (init_opt == "yes") {
                 cout << "Initialisation clock set to " << cpd.init_clock  << ", the default given in the crypto function's description" << endl;
-            } else if (vm["init"].as<string>() == "no") {
+            } else if (init_opt == "no") {
                 cpd.init_clock = 0;
                 cout << "Initialisation disabled. The full state is the unknown" << endl;
             } else {
@@ -153,12 +170,15 @@ int main(int argc, char *argv[])
             }
         }
 
-        if (vm.count("base-shift")) {
+        if (program.is_used("--base-shift")) {
             vector<uint> base_shifts;
-            string line = vm["base-shift"].as<string>();
-            //parse(str.c_str(),(chseq<>(what) >> '=' >> ((uint_p[push_back_a(vec)] >> *(',' >> uint_p[push_back_a(vec)])) | end_p)), space_p);
-            if (!parse(line.c_str(),(((uint_p[push_back_a(base_shifts)] >> *(',' >> uint_p[push_back_a(base_shifts)])) | end_p)), space_p).full) {
-                cout << "Cannot parse 'base-shift' option " << line << "'. It should be comma-delimited" << endl;
+            std::stringstream ss(base_shift);
+            string item;
+            try {
+                while (std::getline(ss, item, ','))
+                    base_shifts.push_back(parse_opt<uint>(item));
+            } catch (const std::exception&) {
+                cout << "Cannot parse 'base-shift' option " << base_shift << "'. It should be comma-delimited" << endl;
                 exit(-1);
             }
             if (base_shifts.size() != cpd.sr_num) {
@@ -179,15 +199,10 @@ int main(int argc, char *argv[])
             cout << "No base shifting is used -- all of them are 0 base-shifted" << endl;
         }
 
-        if (vm.count("linearize")) {
-            cpd.linearizeLinearizeable = true;
-            std::cout << "Linearizing linearizeable feedback functions" << endl;
-        } else {
-            cpd.linearizeLinearizeable = false;
-            std::cout << "Not linearizing linearizeable feedback functions" << endl;
-        }
+        cpd.linearizeLinearizeable = linearize;
+        std::cout << (linearize ? "Linearizing" : "Not linearizing") << " linearizeable feedback functions" << endl;
 
-        if (vm.count("stats")) {
+        if (stats) {
             cpd.print_stats = true;
             cout << "Statistics will be printed to the 'stats' directory." << endl
             << "-> Only one problem's stats can be printed, so you should set 'num' to 1" << endl
@@ -196,42 +211,42 @@ int main(int argc, char *argv[])
             cout << "Statistics not printed." << endl;
         }
 
-        if (vm.count("permutateVars")) {
+        if (permutate_vars) {
             cpd.permutateVars = true;
             cout << "Variables will be permutated in the outputted CNF" << endl;
         }
 
-        if (vm.count("permutateClauses")) {
+        if (permutate_clauses) {
             cpd.permutateClauses = true;
             cout << "Clauses will be permutated in the outputted CNF" << endl;
         }
 
-        if (vm.count("genDeterBits")) {
+        if (program.is_used("--genDeterBits")) {
             told_which_help = true;
             genDeterBits = true;
-            bits_of_help = vm["genDeterBits"].as<int>();
+            bits_of_help = gen_deter_bits;
             cout << "Generating " << bits_of_help << " deterministic bits through greedy randomised algorithm" << endl;
         }
 
-        if (vm.count("probBits")) {
+        if (program.is_used("--probBits")) {
             if (told_which_help) {
                 cout << "You can only have at most one of the following options: genDeterBits, probBits, deterBits" << endl;
                 return -1;
             }
             told_which_help = true;
             use_deterministic_help = false;
-            bits_of_help =  vm["probBits"].as<int>();
+            bits_of_help = prob_bits;
             cout << "Using probabilistic help bit calculation. Help bits given: " << bits_of_help << endl;
         }
 
-        if (vm.count("deterBits")) {
+        if (program.is_used("--deterBits")) {
             if (told_which_help) {
                 cout << "You can only have at most one of the following options: genDeterBits, probBits, deterBits" << endl;
                 return -1;
             }
             told_which_help = true;
             use_deterministic_help = true;
-            bits_of_help =  vm["deterBits"].as<int>();
+            bits_of_help = deter_bits;
             cout << "Using deterministic help bit calculation. Help bits given: " << bits_of_help << endl;
         }
 
@@ -239,43 +254,34 @@ int main(int argc, char *argv[])
             cout << "You did not specify which help bit type we should be using. Therefore, using 0 help bits, which will probably mean an impossibly difficult solving (but does not neccessitate help bits)" << endl;
         }
 
-        if (vm.count("xorclauses")) {
-            SolverAttrib::use_xor_clauses = true;
+        SolverAttrib::use_xor_clauses = xorclauses;
+        if (xorclauses) {
             cout << "Using XOR clauses in CNF. Beware, this CNF will not work with anything other than CryptoMiniSat." << endl;
         } else {
             cout << "Outputting normal CNF, without XOR-clause addition of CryptoMiniSat" << endl;
-            SolverAttrib::use_xor_clauses = false;
         }
 
-        if (vm.count("seed")) {
-            cpd.mtrand.seed((long unsigned)vm["seed"].as<int>());
-            cout << "Giving seed " << vm["seed"].as<int>() << endl;
-        } else {
-            cpd.mtrand.seed(0UL);
-            cout << "Not giving explicit seed. Seed is default 0" << endl;
-        }
+        cpd.mtrand.seed((long unsigned)seed);
+        cout << "Seed is " << seed << endl;
 
-        if (vm.count("cnfDir")) {
-            cpd.cnfDir = vm["cnfDir"].as<string>();
-            cout << "Putting generated files into " << vm["cnfDir"].as<string>() << endl;
+        if (program.is_used("--cnfDir")) {
+            cout << "Putting generated files into " << cpd.cnfDir << endl;
         } else {
             cout << "Explicit directory name not given for CNF files. Using default " << cpd.cnfDir << endl;
         }
 
-        if (vm.count("outname"))
-            cpd.outName = vm["outname"].as<string>();
+        cpd.outName = outname;
 
-        if (vm.count("format")) {
-            const string f = vm["format"].as<string>();
-            if (f != "cnf" && f != "anf" && f != "both") {
+        if (program.is_used("--format")) {
+            if (format != "cnf" && format != "anf" && format != "both") {
                 cout << "Option --format must be cnf, anf or both" << endl;
                 return 1;
             }
-            cpd.writeCNF = (f != "anf");
-            cpd.writeANF = (f != "cnf");
+            cpd.writeCNF = (format != "anf");
+            cpd.writeANF = (format != "cnf");
         }
 
-        if (vm.count("debug")) {
+        if (debug) {
             if (genDeterBits) {
                 cout << "When generating the best deterministic help bit, debug mode cannot be turned on!" << endl;
                 return -1;
@@ -286,17 +292,13 @@ int main(int argc, char *argv[])
             cout << "Giving randomly set help bits: unless the number of given help bits is very low, expect the generated problem(s) to be UNSAT" << endl;
         }
 
-        if (vm.count("verbose")) {
-            cpd.verbose = 1;
-        }
+        cpd.verbose = verbose;
         std::cout << "Verbosity set to " << std::boolalpha << cpd.verbose << endl;
 
-        if (vm.count("num")) {
-            howmany =  vm["num"].as<int>();
-        }
+        howmany = num;
         cout << "Generating " << howmany << " problem instances" << endl;
 
-        if (vm.count("nopropagate")) {
+        if (nopropagate) {
             cpd.propagateFacts = false;
             std::cout << "Facts will NOT be propagated at the ANF level. This should lead to slower solving." << std::endl;
         }

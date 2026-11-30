@@ -14,12 +14,11 @@ Stream Ciphers through SAT Solvers* (Mate Soos, Tools'10), available in
 
 ## Building
 
-Dependencies: a C/C++ compiler, CMake ≥ 3.10, Boost (filesystem,
-program_options) and GMP.
+Dependencies: a C++20 compiler, CMake ≥ 3.10, the Boost headers and GMP.
 
 ```sh
 # Debian/Ubuntu
-sudo apt-get install build-essential cmake libboost-filesystem-dev libboost-program-options-dev libgmp-dev
+sudo apt-get install build-essential cmake libboost-dev libgmp-dev
 # Arch
 sudo pacman -S base-devel cmake boost gmp
 # Fedora

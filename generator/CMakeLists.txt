@@ -26,6 +26,6 @@ add_executable(grainofsalt
 
 target_link_libraries(grainofsalt
 	MV
-	${Boost_LIBRARIES}
+	Boost::headers
 	${GMP_LIBRARIES}
 )

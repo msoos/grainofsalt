@@ -23,7 +23,7 @@
 #include <vector>
 #include <sys/types.h>
 #include <map>
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 
 #include "equation.h"
 #include "dataelementrange.h"
@@ -32,7 +32,7 @@
 class Polynomial;
 class MTRand;
 
-namespace bs = boost::filesystem;
+namespace fs = std::filesystem;
 using std::map;
 
 class EquationHolder
@@ -53,7 +53,7 @@ public:
     //Misc functions
     void print_equations() const;
     const list<Equation>& get_equations() const;
-    bs::path get_stats_dir() const;
+    fs::path get_stats_dir() const;
     const map<uint, uint>& get_same_vars() const;
     void print_anf(const string& filename, const vector<uint>& state_vars) const;
     

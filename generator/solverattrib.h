@@ -3,13 +3,13 @@
 
 #include "variables.h"
 #include <fstream>
-#include <boost/filesystem.hpp>
+#include <filesystem>
 
 #include "xor_computer.h"
 #include "SolverTypes.h"
 
 using std::ofstream;
-namespace bs = boost::filesystem;
+namespace fs = std::filesystem;
 
 class Clause
 {
@@ -56,7 +56,7 @@ public:
     void setAttribs();
     void printAttribs();
     uint get_mixed_var(const uint var) const;
-    static bs::path get_satfile_dir();
+    static fs::path get_satfile_dir();
     static void create_dir_of(const string& file);
     
     void print_satfile(const string& path, const map<uint, uint>& same_vars, const vector<uint>& show);

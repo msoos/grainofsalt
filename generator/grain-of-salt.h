@@ -39,7 +39,7 @@ using std::vector;
 using std::map;
 using std::string;
 using std::ostream;
-namespace bs = boost::filesystem;
+namespace fs = std::filesystem;
 
 class EquationHolder;
 

@@ -18,7 +18,7 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <boost/filesystem/operations.hpp>
+#include <filesystem>
 #include <boost/thread/thread.hpp>
 #include <boost/spirit/home/classic/core.hpp>
 #include <boost/lexical_cast.hpp>
@@ -44,18 +44,18 @@ BestBits::BestBits(GrainOfSalt* _grain, const bool _sr_best_bits_from_file, cons
     reload_best_bits();
 }
 
-bs::path BestBits::get_best_bit_dir()
+fs::path BestBits::get_best_bit_dir()
 {
-    bs::path full_path(cpd.get_cipher_path());
+    fs::path full_path(cpd.get_cipher_path());
 
     full_path /= "best-bits-output" + lexical_cast<string>(cpd.outputs) + "-init" + lexical_cast<string>(cpd.init_clock);
 
     return full_path;
 }
 
-bs::path BestBits::get_best_bit_filename()
+fs::path BestBits::get_best_bit_filename()
 {
-    bs::path full_path(get_best_bit_dir());
+    fs::path full_path(get_best_bit_dir());
 
     stringstream filename;
     for (uint i = 0; i < cpd.sr_num; i++) {
@@ -71,13 +71,13 @@ void BestBits::write_best_bits_file() const
 {
     assert(varstoguess.size() == guess_bits);
 
-    bs::path dir(get_best_bit_dir());
+    fs::path dir(get_best_bit_dir());
     if (!exists(dir))
-        bs::create_directory(get_best_bit_dir());
+        fs::create_directory(get_best_bit_dir());
 
 
-    bs::path filename(get_best_bit_filename());
-    if (bs::exists(filename) && !bs::is_regular_file(filename))
+    fs::path filename(get_best_bit_filename());
+    if (fs::exists(filename) && !fs::is_regular_file(filename))
         throw("best bits not a regular file: " + filename.string());
 
     ofstream file;
@@ -229,11 +229,11 @@ void BestBits::best_bit_test(const uint test_number)
     write_best_bits_file();
 }
 
-vector<DataElement> BestBits::read_file(const bs::path& filename, const uint max_size) const
+vector<DataElement> BestBits::read_file(const fs::path& filename, const uint max_size) const
 {
     vector<DataElement> ret;
 
-    if (!bs::exists(filename))
+    if (!fs::exists(filename))
         throw("Cannot find best bits file " + filename.string() + "!");
 
     ifstream file;

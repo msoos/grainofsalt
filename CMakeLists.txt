@@ -11,9 +11,8 @@ SET(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -Wall -ggdb -mtune=native  -Wno-deprecat
 SET(CMAKE_CXX_FLAGS_DEBUG "-Wall -O0 -ggdb -Wno-deprecated")
 SET(CMAKE_CXX_FLAGS_RELEASE "-O3 -mtune=native -Wno-deprecated")
 
-find_package( Boost 1.44 CONFIG COMPONENTS filesystem program_options REQUIRED)
-link_directories ( ${Boost_LIBRARY_DIRS} )
-include_directories ( ${Boost_INCLUDE_DIRS} )
+# header-only: Spirit, lexical_cast
+find_package(Boost 1.44 CONFIG REQUIRED)
 
 find_library(GMP_LIBRARIES NAMES gmp libgmp)
 find_path(GMP_INCLUDE_DIR gmp.h)

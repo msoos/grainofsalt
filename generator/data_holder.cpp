@@ -45,12 +45,12 @@ FuncDataHolder::FuncDataHolder()
     if (cpd.init_clock > 0) sr_feedback_data_init.resize(cpd.sr_num);
 
     for (uint i = 0; i < cpd.sr_num; i++) {
-        bs::path filename;
+        fs::path filename;
         filename = get_functions_dir() / ("sr" + lexical_cast<string>(i)) / "feedback.txt";
         read_file_multiline(filename.string().c_str(), sr_feedback_data[i]);
 
         if (cpd.init_clock > 0)  {
-            bs::path filename;
+            fs::path filename;
             filename = get_functions_dir() / ("sr" + lexical_cast<string>(i)) / "feedback_init.txt";
             read_file_multiline(filename.string().c_str(), sr_feedback_data_init[i]);
         }
@@ -62,7 +62,7 @@ FuncDataHolder::FuncDataHolder()
 
     filter_data.resize(cpd.filter_num);
     for (uint i = 0; i < cpd.filter_num; i++) {
-        bs::path filename;
+        fs::path filename;
         filename = get_functions_dir() / ("f" + lexical_cast<string>(i) + ".txt");
         read_file_multiline(filename.string().c_str(), filter_data[i]);
 #ifdef DO_SIMPLIFY
@@ -73,7 +73,7 @@ FuncDataHolder::FuncDataHolder()
     output_data.resize(cpd.no_ciphers);
     for (uint i = 0; i < cpd.no_ciphers; i++) {
         assert(i == 0);
-        bs::path filename;
+        fs::path filename;
         filename = get_functions_dir() / ("output.txt");
         read_file_multiline(filename.string().c_str(), output_data[i]);
 #ifdef DO_SIMPLIFY
@@ -201,9 +201,9 @@ void FuncDataHolder::calculate_sr_feedback_reversed_s(const vector<FunctionData>
         }
 }
 
-bs::path FuncDataHolder::get_functions_dir() const
+fs::path FuncDataHolder::get_functions_dir() const
 {
-    bs::path dirname(cpd.get_cipher_path());
+    fs::path dirname(cpd.get_cipher_path());
     dirname /= "functions";
 
     return dirname;

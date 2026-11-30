@@ -22,7 +22,7 @@
 #include <sstream>
 #include <set>
 #include <boost/lexical_cast.hpp>
-#include <boost/filesystem/operations.hpp>
+#include <filesystem>
 #include "limits.h"
 
 #include "equationholder.h"
@@ -337,21 +337,21 @@ void EquationHolder::print_equations_set(const DataElement& type, const string& 
 {
     ofstream polyfile, distribfile;
     
-    if (!bs::exists(get_stats_dir())) {
+    if (!fs::exists(get_stats_dir())) {
         std::cout << "Directory '" << get_stats_dir() << "' does not exist. Trying to create it." << std::endl;
-        if (!bs::create_directory(get_stats_dir())) {
+        if (!fs::create_directory(get_stats_dir())) {
             std::cout << "Could not create directory " << get_stats_dir() << ". Exiting." << std::endl;
             exit(-1);
         }
     }
     std::cout << "Generating statistics into directory " << get_stats_dir().string() << endl;
     
-    bs::path filename = get_stats_dir() / name;
+    fs::path filename = get_stats_dir() / name;
     polyfile.open(filename.string().c_str());
     if (polyfile.fail())
         throw "cannot open file " + filename.string() + " for writing!";
 
-    bs::path filename_dist = get_stats_dir() / (name + "-dist");
+    fs::path filename_dist = get_stats_dir() / (name + "-dist");
     distribfile.open(filename_dist.string().c_str());
 
     for (const auto& eq : equations) {
@@ -369,7 +369,7 @@ void EquationHolder::print_equations_set(const DataElement& type, const string& 
 
 void EquationHolder::print_equations() const
 {
-    if ( !bs::exists(get_stats_dir()) ) {
+    if ( !fs::exists(get_stats_dir()) ) {
         cout << "The statistics directory '" << get_stats_dir().string() << "' does not exist." << endl
         << "Please create it so that I can write statistics there!" << endl;
         exit(-1);
@@ -394,7 +394,7 @@ void EquationHolder::print_equations() const
     print_equations_set(DataElement(any_type, std::numeric_limits<unsigned int>::max(), std::numeric_limits<unsigned int>::max()), "all");
 
     ofstream monomial_size_distrib_file;
-    bs::path filename = get_stats_dir() / "monos-dist";
+    fs::path filename = get_stats_dir() / "monos-dist";
     monomial_size_distrib_file.open(filename.string().c_str());
     if (monomial_size_distrib_file.fail())
         throw "cannot open file " + filename.string() + " for writing!";
@@ -450,9 +450,9 @@ list<Equation>::iterator EquationHolder::free_and_erase(list<Equation>::iterator
     return equations.erase(it);
 }
 
-bs::path EquationHolder::get_stats_dir() const
+fs::path EquationHolder::get_stats_dir() const
 {
-    bs::path dirname( bs::initial_path() );
+    fs::path dirname( fs::current_path() );
     dirname /= "stats";
 
     return dirname;

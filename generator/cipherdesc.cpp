@@ -24,7 +24,7 @@
 #include <fstream>
 #include <iostream>
 #include <boost/lexical_cast.hpp>
-#include <boost/filesystem/operations.hpp>
+#include <filesystem>
 //#include <boost/thread/mutex.hpp>
 
 #include "mystack.h"
@@ -95,7 +95,7 @@ void CipherDesc::set_name(const string& _ciphername)
     no_ciphers = 1;
 
     ifstream file;
-    bs::path filename = get_cipher_path();
+    fs::path filename = get_cipher_path();
     filename /= "config";
     file.open(filename.string().c_str());
     if (!file)
@@ -276,9 +276,9 @@ void CipherDesc::set_shift(uint which_sr, uint to_what)
     sr_shift[which_sr] = to_what;
 }
 
-bs::path CipherDesc::get_cipher_path() const
+fs::path CipherDesc::get_cipher_path() const
 {
-    return bs::absolute(cpd.ciphername, bs::initial_path());
+    return fs::absolute(cpd.ciphername);
 }
 
 const uint CipherDesc::random_state_init(MTRand& mtrand2)

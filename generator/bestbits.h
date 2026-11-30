@@ -23,7 +23,7 @@
 
 #include <vector>
 #include <string>
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 
 #include "dataelement.h"
 
@@ -31,7 +31,7 @@ using std::vector;
 using std::string;
 using std::map;
 
-namespace bs = boost::filesystem;
+namespace fs = std::filesystem;
 
 class GrainOfSalt;
 
@@ -79,10 +79,10 @@ public:
     bool only_solver_difficulty; ///<Only calculate solver difficulty: do not actually execute the SAT-solver
 
 private:
-    static bs::path get_best_bit_dir(); ///<Returns the directory where the best bits files are located
-    static bs::path get_best_bit_filename(); ///<Returns the name of the file that stores the best bits
+    static fs::path get_best_bit_dir(); ///<Returns the directory where the best bits files are located
+    static fs::path get_best_bit_filename(); ///<Returns the name of the file that stores the best bits
 
-    vector<DataElement> read_file(const bs::path& filename, const uint max_size) const; ///<Parse up a best-bits file
+    vector<DataElement> read_file(const fs::path& filename, const uint max_size) const; ///<Parse up a best-bits file
     void write_best_bits_file() const; ///<Write the best bits that have been calculated and are in the memory to the correct file
     bool var_in_impossible_position(const DataElement& v) const; ///<returns true if a variable in the best-bits is in a position that is impossible
 

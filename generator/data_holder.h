@@ -22,10 +22,10 @@
 
 #include <vector>
 #include <list>
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 #include "dataelement.h"
 
-namespace bs = boost::filesystem;
+namespace fs = std::filesystem;
 using std::vector;
 
 class FunctionData
@@ -66,7 +66,7 @@ public:
     @param[out] processed parsed function is put here
     */
     void read_file_multiline(const char* filename, FunctionData& processed) const;
-    bs::path get_functions_dir() const; ///<Return the directory where the functions' definitions are located
+    fs::path get_functions_dir() const; ///<Return the directory where the functions' definitions are located
 
 private:
     /**

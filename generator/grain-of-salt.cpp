@@ -112,7 +112,7 @@ double GrainOfSalt::debug(const uint num)
         one_test(solverAttrib, eqHolder, given_data);
         
         /*if (printed_file) {
-            boost::filesystem::path filename = SolverAttrib::get_satfile_dir();
+            fs::path filename = SolverAttrib::get_satfile_dir();
             filename /= cnf_filename(given_data) + ".output";
             ofstream file;
             file.open(filename.string().c_str());
@@ -120,7 +120,7 @@ double GrainOfSalt::debug(const uint num)
                 check_found_state(file, solverAttrib, eqHolder, sr_state[i], i);
             file.close();
             
-            boost::filesystem::path filename2 = SolverAttrib::get_satfile_dir();
+            fs::path filename2 = SolverAttrib::get_satfile_dir();
             filename2 /= cnf_filename(given_data) + ".cnf";
             string toexec;
             toexec += "./cryptominisat \"";
@@ -419,7 +419,7 @@ void GrainOfSalt::print_outputs_and_states(const map<DataElement, bool>& given_d
 string GrainOfSalt::cnf_filename(const map<DataElement, bool>& given_data) const
 {
     stringstream name;
-    name << bs::path(cpd.ciphername).filename().string() << "-" << bestBits.varstoguess.size() << "-" << cpd.outputs << "-";
+    name << fs::path(cpd.ciphername).filename().string() << "-" << bestBits.varstoguess.size() << "-" << cpd.outputs << "-";
     for (uint i = 0; i < cpd.sr_num; i++) {
         name << cpd.sr_shift[i];
         if (i != cpd.sr_num-1) name << "s";
@@ -441,5 +441,5 @@ string GrainOfSalt::out_base(const map<DataElement, bool>& given_data) const
 {
     if (cpd.outName.empty())
         return (SolverAttrib::get_satfile_dir() / cnf_filename(given_data)).string();
-    return bs::absolute(cpd.outName + "-" + std::to_string(cnfNum), bs::initial_path()).string();
+    return fs::absolute(cpd.outName + "-" + std::to_string(cnfNum)).string();
 }
