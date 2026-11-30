@@ -78,7 +78,27 @@ function stopAll() {
 let cipher: CipherDef = CIPHERS[0];
 let files: Record<string, string> = {};
 
+// everything derived from a generated problem, and anything still running
+function clearResults() {
+  if (running.size) stopAll();
+  problem = null;
+  $("problem-stats").replaceChildren();
+  $("truth").textContent = "Generate a problem first.";
+  $<HTMLTextAreaElement>("cnf-view").value = "";
+  for (const id of ["dl-cnf", "dl-anf"]) {
+    const a = $<HTMLAnchorElement>(id);
+    if (a.href.startsWith("blob:")) URL.revokeObjectURL(a.href);
+    a.removeAttribute("href");
+  }
+  $("solution").replaceChildren();
+  $("chart").innerHTML = "";
+  $<HTMLButtonElement>("solve").classList.remove("go");
+  status("");
+  busy(false);
+}
+
 function loadCipher(name: string) {
+  clearResults();
   cipher = CIPHERS.find((c) => c.name === name) ?? CIPHERS[0];
   files = { ...cipher.files };
   $<HTMLInputElement>("outputs").value = String(cipher.outputs);
@@ -336,12 +356,7 @@ async function init() {
     o.value = c.name;
     return o;
   }));
-  sel.onchange = () => {
-    problem = null;
-    $<HTMLButtonElement>("solve").classList.remove("go");
-    busy(false);
-    loadCipher(sel.value);
-  };
+  sel.onchange = () => loadCipher(sel.value);
   $<HTMLSelectElement>("file").onchange = () => {
     $<HTMLTextAreaElement>("file-text").value = files[$<HTMLSelectElement>("file").value];
   };
@@ -355,7 +370,6 @@ async function init() {
   $("experiment").onclick = onExperiment;
   $("stop").onclick = stopAll;
   loadCipher(CIPHERS[0].name);
-  busy(false);
 }
 
 if (typeof document !== "undefined") init();
