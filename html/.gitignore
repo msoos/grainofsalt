@@ -1,0 +1,7 @@
+node_modules/
+test/
+src/ciphers.ts
+*.js
+*.d.ts
+*.wasm
+version.txt

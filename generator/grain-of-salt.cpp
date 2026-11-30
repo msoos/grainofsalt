@@ -109,7 +109,8 @@ double GrainOfSalt::debug(const uint num)
         add_given_data(given_data, eqHolder);
 
         SolverAttrib solverAttrib;
-        one_test(solverAttrib, eqHolder, given_data);
+        if (one_test(solverAttrib, eqHolder, given_data))
+            write_state_files(given_data, sr_state, true, eqHolder, solverAttrib);
         
         /*if (printed_file) {
             fs::path filename = SolverAttrib::get_satfile_dir();
@@ -168,14 +169,8 @@ bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHold
 
     bool printed_file = one_test(solverAttrib, eqHolder, given_data);
 
-    if (printed_file) {
-        const string base = out_base(given_data);
-        if (cpd.writeCNF)
-            write_state_file(base + ".output", sr_state, good_guess, eqHolder,
-                             [&](uint v) { return solverAttrib.get_mixed_var(v) + 1; });
-        if (cpd.writeANF)
-            write_state_file(base + ".anf.output", sr_state, good_guess, eqHolder, [](uint v) { return v; });
-    }
+    if (printed_file)
+        write_state_files(given_data, sr_state, good_guess, eqHolder, solverAttrib);
     
     return printed_file;
 }
@@ -329,6 +324,17 @@ void GrainOfSalt::check_found_state2(const vector<lbool>& output, const SolverAt
             exit(-1);
         }
     }
+}
+
+void GrainOfSalt::write_state_files(const map<DataElement, bool>& given_data, const vector<vector<bool> >& sr_state,
+                                    const bool good_guess, const EquationHolder& eqHolder, const SolverAttrib& solverAttrib) const
+{
+    const string base = out_base(given_data);
+    if (cpd.writeCNF)
+        write_state_file(base + ".output", sr_state, good_guess, eqHolder,
+                         [&](uint v) { return solverAttrib.get_mixed_var(v) + 1; });
+    if (cpd.writeANF)
+        write_state_file(base + ".anf.output", sr_state, good_guess, eqHolder, [](uint v) { return v; });
 }
 
 vector<uint> GrainOfSalt::state_vars(const EquationHolder& eqHolder, const uint sr) const

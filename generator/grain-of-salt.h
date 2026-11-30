@@ -110,6 +110,8 @@ private:
     void print_outputs_and_states(const map<DataElement, bool>& given_data, const vector<vector<bool> >& sr_state, const vector<vector<bool> >& filter_state) const;
 
     vector<uint> state_vars(const EquationHolder& eqHolder, const uint sr) const;
+    void write_state_files(const map<DataElement, bool>& given_data, const vector<vector<bool> >& sr_state,
+                           const bool good_guess, const EquationHolder& eqHolder, const SolverAttrib& solverAttrib) const;
     void write_state_file(const string& filename, const vector<vector<bool> >& sr_state, const bool good_guess, const EquationHolder& eqHolder, const std::function<uint(uint)>& var_map) const;
     void check_found_state2(const vector<lbool>& output, const SolverAttrib& solverAttrib, const EquationHolder& eqHolder, const vector<bool>& hex_state, const uint sr) const;
     vector<lbool> readOutput(const string filename);

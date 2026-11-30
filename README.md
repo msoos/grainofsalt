@@ -58,8 +58,8 @@ This writes 100 CNFs to `satfiles/`, each encoding Grain with a random
 internal state, 160 bits of observed keystream and 70 randomly guessed state
 bits ("help bits"). Without help bits most instances are far too hard to solve.
 
-Unless `--debug` is given, each `X.cnf` comes with `X.output`: the true state
-as `variable  true|false` lines, or `UNSAT` if some help bit was guessed wrong.
+Each `X.cnf` comes with `X.output`: the true state as `variable  true|false`
+lines, or `UNSAT` if some help bit was guessed wrong.
 Output is deterministic for a given `--seed`.
 
 Most important options (see `./grainofsalt --help` for all):
@@ -110,6 +110,22 @@ faster, with [ApproxMC](https://github.com/meelgroup/approxmc):
 ```sh
 ganak X.cnf          # exact
 approxmc X.cnf       # within a factor 1+epsilon (default 0.8) with probability 1-delta (default 0.2)
+```
+
+## In the browser
+
+`html/` is a web page that generates the CNF of a cipher with the WebAssembly
+build of Grain of Salt and solves it with CryptoMiniSat's, recovering the
+internal state; it can also count the states that give the same keystream and
+plot solving time against the number of help bits. Build it after the
+WebAssembly build (`CMS_HTML` is where `cryptominisat5.js/.wasm` are, by
+default `../../sat_solvers/cryptominisat/html`), then serve the directory:
+
+```sh
+cd html
+npm install
+npm test                       # builds, then runs the tests
+python3 -m http.server         # http://localhost:8000
 ```
 
 ## Describing a cipher
