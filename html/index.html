@@ -39,7 +39,8 @@
     textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
     #file-text { height: 220px; resize: vertical; margin-top: 8px; }
     #cnf-view { height: 220px; resize: vertical; }
-    .params { display: grid; grid-template-columns: max-content max-content; gap: 8px 14px; align-items: center; }
+    .params { display: grid; grid-template-columns: repeat(2, max-content max-content); gap: 8px 14px; align-items: center; }
+    @media (max-width: 520px) { .params { grid-template-columns: max-content max-content; } }
     .params label { color: var(--muted); }
     button { font: inherit; border: 1px solid var(--border); background: var(--card); color: var(--text);
       border-radius: 6px; padding: 6px 12px; cursor: pointer; }
