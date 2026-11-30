@@ -55,10 +55,9 @@
     .stat .muted { font-size: 12px; }
     .stat-v { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .state { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-    .state-row { display: grid; grid-template-columns: 40px max-content 1fr; gap: 10px; align-items: baseline; }
-    .state code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
-    .bits { word-break: break-all; letter-spacing: 1px; }
-    .bits .diff { background: var(--off-soft); color: var(--off); font-weight: 700; }
+    .state-row { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: baseline; }
+    .state code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; }
+    .hex .diff { background: var(--off-soft); color: var(--off); font-weight: 700; }
     #chart { width: 100%; height: auto; }
     #chart .axis { stroke: var(--border); }
     #chart .tick { fill: var(--muted); font-size: 11px; }

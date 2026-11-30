@@ -285,17 +285,15 @@ function showProblem(p: Problem) {
   $<HTMLButtonElement>("solve").classList.add("go");
 }
 
+// one hex string per register; digits that differ from ref are highlighted
 function stateTable(g: Grid, ref: Grid | null): HTMLElement {
   const t = el("div", "state");
   g.forEach((reg, i) => {
     const row = el("div", "state-row");
-    row.append(el("span", "muted", `SR${i}`), el("code", "hex", "0x" + hex(reg)));
-    const bits = el("code", "bits");
-    reg.forEach((b, j) => {
-      const s = el("span", ref && ref[i][j] !== b ? "diff" : "", b ? "1" : "0");
-      bits.append(s);
-    });
-    row.append(bits);
+    const h = hex(reg), r = ref ? hex(ref[i]) : h;
+    const code = el("code", "hex", "0x");
+    for (let k = 0; k < h.length; k++) code.append(el("span", h[k] !== r[k] ? "diff" : "", h[k]));
+    row.append(el("span", "muted", `SR${i}`), code);
     t.append(row);
   });
   return t;
