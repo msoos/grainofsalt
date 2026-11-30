@@ -352,7 +352,7 @@ def run_one(binary, rnd, workdir, ctx, bosphorus):
     shutil.rmtree(outdir, ignore_errors=True)
     cmd = ctx["cmd"] = [binary] + args
     try:
-        res = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=120)
+        res = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=ctx["timeout"])
     except subprocess.TimeoutExpired:
         raise Failure("timeout")
     if res.returncode != 0:
@@ -374,7 +374,7 @@ def run_one(binary, rnd, workdir, ctx, bosphorus):
                 bcmd = ctx["bos_cmd"] = [bosphorus, name + ".anf", name + ".bos.cnf", "--solmap", name + ".map",
                                          "--verb", "0"] + bosphorus_args(rnd)
                 try:
-                    res = subprocess.run(bcmd, cwd=outdir, capture_output=True, text=True, timeout=120)
+                    res = subprocess.run(bcmd, cwd=outdir, capture_output=True, text=True, timeout=ctx["timeout"])
                 except subprocess.TimeoutExpired:
                     raise Failure(f"{name}.anf: bosphorus timeout")
                 if res.returncode != 0:
@@ -397,6 +397,7 @@ def main():
     ap.add_argument("--iters", type=int, default=100)
     ap.add_argument("--failures", default="fuzz-failures")
     ap.add_argument("--bosphorus", help="also convert the ANF with this Bosphorus binary and check its CNF")
+    ap.add_argument("--timeout", type=float, default=10, help="seconds before a grainofsalt or Bosphorus run counts as hung")
     a = ap.parse_args()
     binary = os.path.abspath(a.binary)
     bosphorus = os.path.abspath(a.bosphorus) if a.bosphorus else None
@@ -404,7 +405,7 @@ def main():
     with tempfile.TemporaryDirectory() as workdir:
         for it in range(a.iters):
             rnd = random.Random(a.seed * 1000003 + it)
-            ctx = {"cmd": []}
+            ctx = {"cmd": [], "timeout": a.timeout}
             try:
                 ncnf += run_one(binary, rnd, workdir, ctx, bosphorus)
             except Exception as e:
