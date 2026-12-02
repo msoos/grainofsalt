@@ -142,14 +142,11 @@ uint EquationsToSat::insert_equality_clauses(const ExtendedMonomial& m, const st
     return extmono_var;
 }
 
-uint EquationsToSat::add_as_xor(const LeftHandSide& lhs, const Polynomial& p, const string& desc)
+void EquationsToSat::add_as_xor(const LeftHandSide& lhs, const Polynomial& p, const string& desc)
 {
-    uint difficulty = 0;
     monoList->clear();
     simplify(*monoList, p.get_monos());
 
-    difficulty += p.size()*7;
-    
     vector<Lit> lits;
     for (const auto& m : *monoList) {
         Lit newlit;
@@ -164,7 +161,6 @@ uint EquationsToSat::add_as_xor(const LeftHandSide& lhs, const Polynomial& p, co
         }
 
         lits.push_back(newlit);
-        difficulty += 2*m.deg() + m.deg();
     }
 
     bool invert = !p.is_inverted();
@@ -173,15 +169,13 @@ uint EquationsToSat::add_as_xor(const LeftHandSide& lhs, const Polynomial& p, co
         lits.push_back(Lit(lhs.value, false));
 
     if (lits.size() == 0 && invert)
-        return difficulty;
+        return;
     
     if (invert) lits[0] = ~lits[0];
 
     solverAttrib.addXorClause(lits, clause_group, desc);
     
     clause_group++;
-    
-    return difficulty;
 }
 
 void EquationsToSat::convert_to_karnaugh(const Polynomial& p)
@@ -217,13 +211,11 @@ void EquationsToSat::convert_to_karnaugh(const Polynomial& p)
 #endif
 }
 
-uint EquationsToSat::add_karnaugh_table(const LeftHandSide& lhs, const string& desc)
+void EquationsToSat::add_karnaugh_table(const LeftHandSide& lhs, const string& desc)
 {
     //if (output_satfile)
     //    satfile << "c Karnaugh representation\n";
 
-    uint difficulty = 0;
-    
     Lit leftvar;
     if (lhs.what_type == LeftHandSide::is_var)
         leftvar = Lit(lhs.value, false);
@@ -238,7 +230,6 @@ uint EquationsToSat::add_karnaugh_table(const LeftHandSide& lhs, const string& d
                 if (input[i][i2] != 2) lits.push_back(Lit(karnaugh_table_vars[i2], input[i][i2]));
             
             solverAttrib.addClause(lits, clause_group, desc);
-            difficulty += lits.size();
         }
 
     if (lhs.what_type == LeftHandSide::is_var || (lhs.what_type == LeftHandSide::is_bool && lhs.value))
@@ -251,20 +242,15 @@ uint EquationsToSat::add_karnaugh_table(const LeftHandSide& lhs, const string& d
                 if (input[i][i2] != 2) lits.push_back(Lit(karnaugh_table_vars[i2], input[i][i2]));
             
             solverAttrib.addClause(lits, clause_group, desc.c_str());
-            difficulty += lits.size();
         }
 
     clause_group++;
-    
-    return difficulty;
 }
 
-uint EquationsToSat::convert()
+void EquationsToSat::convert()
 {
     double   cpu_time = cpuTime();
     if (cpd.verbose) cout << "Converting to SAT..." << std::flush;
-    
-    uint difficulty = 0;
 
     for (list<Equation>::const_iterator it = equations.begin(); it != equations.end(); it++) if (!it->tautology()) {
 #ifdef DEBUG
@@ -287,17 +273,15 @@ uint EquationsToSat::convert()
 #ifdef DEBUG
             print_karnaugh_table();
 #endif
-            difficulty += add_karnaugh_table(lhs, it->type.get_desc());
+            add_karnaugh_table(lhs, it->type.get_desc());
         } else  {
-            difficulty += add_as_xor(lhs, it->right, it->type.get_desc());
+            add_as_xor(lhs, it->right, it->type.get_desc());
         }
     }
     
     if (cpd.verbose) {
         cout << "Done (simplified monos: " << simplified_out_monos << ", time:" <<  cpuTime() - cpu_time << "s)" << endl;
     }
-    
-    return difficulty;
 }
 
 //---------------------

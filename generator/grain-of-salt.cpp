@@ -22,6 +22,8 @@
 #include "string.h"
 #include <boost/lexical_cast.hpp>
 #include <iomanip>
+#include <algorithm>
+#include <iterator>
 
 #include "grain-of-salt.h"
 #include "debug.h"
@@ -44,11 +46,63 @@ using boost::lexical_cast;
 using std::cout;
 using std::endl;
 
-GrainOfSalt::GrainOfSalt(const uint _guess_bits, const bool _sr_best_bits_from_file) :
-        bestBits(this, _sr_best_bits_from_file, _guess_bits)
-        , cnfNum(0)
+GrainOfSalt::GrainOfSalt(const uint _num_help_bits) :
+        cnfNum(0)
+        , num_help_bits(_num_help_bits)
 {
+    pick_help_bits();
     randomize_tweak();
+}
+
+void GrainOfSalt::pick_help_bits()
+{
+    uint cumulated_sr_size = 0;
+    uint cumulated_free_sr_positions = 0;
+    for (uint i = 0; i < cpd.sr_num; i++) {
+        cumulated_sr_size += cpd.sr_size[i];
+        assert(cpd.sr_size[i] >= cpd.tweakable[i].size() + cpd.one_out[i].size() + cpd.zero_out[i].size());
+        cumulated_free_sr_positions += cpd.sr_size[i] - cpd.tweakable[i].size() - cpd.one_out[i].size() - cpd.zero_out[i].size();
+    }
+
+    if (num_help_bits > cumulated_sr_size)
+        throw("The cumulated size of all SRs is smaller than the number of help bits you gave, " + lexical_cast<string>(num_help_bits) +" !");
+    if (cpd.init_clock > 0 && num_help_bits > cumulated_free_sr_positions)
+        throw("The cumulated size of all SRs minus tweakable+one_out+zero_out positions is only " + lexical_cast<string>(cumulated_free_sr_positions) + ", but you gave " + lexical_cast<string>(num_help_bits) + " help bits! Remove some help bits.");
+
+    help_bits.clear();
+    while (help_bits.size() < num_help_bits) {
+        //TODO this is biased (impossible_position SRs get less). But at least it doesn't hang :O
+        uint i = cpd.mtrand.randInt(cpd.sr_num-1);
+        uint var = cpd.mtrand.randInt(cpd.sr_size[i] - 1) + cpd.sr_shift[i];
+        DataElement toadd(sr_type, i, var);
+        if (find(help_bits.begin(), help_bits.end(), toadd) != help_bits.end())
+            continue;
+        if (cpd.init_clock > 0 && var_in_impossible_position(toadd))
+            continue;
+        help_bits.push_back(toadd);
+    }
+
+    if (cpd.verbose) {
+        cout << "guesses :";
+        copy(help_bits.begin(), help_bits.end(),
+             std::ostream_iterator<DataElement>(cout, ","));
+        cout << endl;
+    }
+
+    assert(cpd.sr_num > 0);
+    uint shift = cpd.sr_shift[0];
+    if (cpd.mixed_shifts) for (uint i = 0; i < cpd.sr_num; i++)
+            if (cpd.sr_shift[i] != shift) throw("Since there were mixed shifts, the shifts must all be the same. This is a bit of an over-reaction, as not all need to be the same, only the mixed ones. To check for only those is a TODO");
+}
+
+bool GrainOfSalt::var_in_impossible_position(const DataElement& v) const
+{
+    assert(cpd.init_clock > 0);
+    const uint sr = v.which_of_type;
+    for (const auto* positions : {&cpd.tweakable[sr], &cpd.one_out[sr], &cpd.zero_out[sr]})
+        if (find(positions->begin(), positions->end(), v.index) != positions->end())
+            return true;
+    return false;
 }
 
 void GrainOfSalt::randomize_tweak()
@@ -67,7 +121,7 @@ void GrainOfSalt::speed_test(const uint test_number)
         cout << "Test number: " << test_no << endl;
 
         randomize_tweak();
-        bestBits.reload_best_bits();
+        pick_help_bits();
         SolverAttrib solverAttrib;
         EquationHolder eqHolder;
 
@@ -98,7 +152,7 @@ double GrainOfSalt::debug(const uint num)
             print_outputs_and_states(given_data, sr_state, filter_state);
 
         EquationHolder eqHolder;
-        for (const auto& v : bestBits.varstoguess) switch (v.type) {
+        for (const auto& v : help_bits) switch (v.type) {
         case sr_type:
             given_data[v] = sr_state[v.which_of_type][v.index];
             break;
@@ -141,11 +195,6 @@ double GrainOfSalt::debug(const uint num)
     return cumulated_solver_time;
 }
 
-void GrainOfSalt::best_bit_test(const uint test_number)
-{
-    bestBits.best_bit_test(test_number);
-}
-
 bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder, MTRand& mtrand)
 {
     map<DataElement, bool> given_data;
@@ -157,7 +206,7 @@ bool GrainOfSalt::random_test(SolverAttrib& solverAttrib, EquationHolder& eqHold
     add_tweakable_to_given_data(given_data);
 
     bool good_guess = true;
-    for (const auto& v : bestBits.varstoguess) {
+    for (const auto& v : help_bits) {
         assert(v.type == sr_type);
         bool toguess = mtrand.randInt(1);
         if (sr_state[v.which_of_type][v.index] != toguess)
@@ -184,7 +233,7 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
             cout << "SR" << i << " shift: " << cpd.sr_shift[i] << endl;
         for (uint i = 0; i < cpd.sr_num; i++) {
             uint guessed = 0;
-            for (const auto& v : bestBits.varstoguess)
+            for (const auto& v : help_bits)
             if (v.which_of_type == i) guessed++;
             cout << "SR" << i << " help bits: " << guessed << "/" << cpd.sr_size[i];
             if (( !cpd.one_out[i].empty()
@@ -257,7 +306,7 @@ bool GrainOfSalt::one_test(SolverAttrib& solverAttrib, EquationHolder& eqHolder,
     }
 
     EquationsToSat eqToSat(eqHolder.get_equations(), solverAttrib);
-    difficulty = eqToSat.convert();
+    eqToSat.convert();
     if (cpd.writeCNF)
         solverAttrib.print_satfile(out_base(given_data) + ".cnf", eqHolder.get_same_vars(), show);
     return true;
@@ -425,7 +474,7 @@ void GrainOfSalt::print_outputs_and_states(const map<DataElement, bool>& given_d
 string GrainOfSalt::cnf_filename(const map<DataElement, bool>& given_data) const
 {
     stringstream name;
-    name << fs::path(cpd.ciphername).filename().string() << "-" << bestBits.varstoguess.size() << "-" << cpd.outputs << "-";
+    name << fs::path(cpd.ciphername).filename().string() << "-" << help_bits.size() << "-" << cpd.outputs << "-";
     for (uint i = 0; i < cpd.sr_num; i++) {
         name << cpd.sr_shift[i];
         if (i != cpd.sr_num-1) name << "s";

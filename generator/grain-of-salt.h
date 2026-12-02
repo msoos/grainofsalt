@@ -32,7 +32,6 @@
 #include "output_maker.h"
 #include "data_holder.h"
 #include "SolverTypes.h"
-#include "bestbits.h"
 #include "solverattrib.h"
 
 using std::vector;
@@ -55,7 +54,7 @@ public:
 
     friend ostream& operator << (ostream& os, const DataElement& v); ///<Easily print DataElement-s
 
-    GrainOfSalt(const uint guess_bits, const bool sr_best_bits_from_file);
+    explicit GrainOfSalt(const uint num_help_bits);
 
     /**
     @brief Do a speed test: The guessed bits are randomly set
@@ -71,16 +70,6 @@ public:
     */
     double debug(const uint num);
     
-    /**
-    @brief Uses the BestBits class to calculate best bits.
-    The best bits are for a given number of outputs and shifts.
-    @param given_output If this parameter is omitted, the generated best bit will be good for all outputs. Otherwise, it will be specific to the given output
-    @param test_number the number of times the test should run. The higher, the more accurate (but also more time-consuming)
-    */
-    void best_bit_test(const uint test_number);
-
-    friend class BestBits;
-    uint difficulty;
 private:
     /**
     @brief Do one random test. Random, as the guessed bits will be randomly set.
@@ -116,8 +105,8 @@ private:
     void check_found_state2(const vector<lbool>& output, const SolverAttrib& solverAttrib, const EquationHolder& eqHolder, const vector<bool>& hex_state, const uint sr) const;
     vector<lbool> readOutput(const string filename);
     void randomize_tweak();
-    
-    static bool var_in_impossible_position(const DataElement& v);
+    void pick_help_bits();
+    bool var_in_impossible_position(const DataElement& v) const;
     uint cnfNum;
     
     string cnf_filename(const map<DataElement, bool>& given_data) const;
@@ -127,7 +116,8 @@ private:
 
     FuncDataHolder dataHolder; ///<The functions of the stream cipher are stored here
 
-    BestBits bestBits; ///<Store and calculate best bits
+    const uint num_help_bits;
+    vector<DataElement> help_bits; ///<Randomly picked reference state bits whose values are given
 };
 
 #endif //GRAINOFSALT

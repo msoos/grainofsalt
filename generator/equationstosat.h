@@ -51,7 +51,7 @@ public:
     EquationsToSat(const list<Equation>& equations, SolverAttrib& solverAttrib); ///<Reserves memory for the "input" and "output" variables, used in the Karnaugh-tables
     ~EquationsToSat(); ///<Deletes the karnaugh-table reserved memory
 
-    uint convert(); ///<Converts the equations given in the constructor into the Solver and into the satfile. Returns difficulty
+    void convert(); ///<Converts the equations given in the constructor into the Solver and into the satfile
 
 private:
     
@@ -87,7 +87,7 @@ private:
     @param p the polynomial on the right-hand side
     @param desc The description of the equation (e.g. f1[1])
     */
-    uint add_as_xor(const LeftHandSide& lhs, const Polynomial& p, const string& desc); ///< Returns difficulty
+    void add_as_xor(const LeftHandSide& lhs, const Polynomial& p, const string& desc);
 
     //----------------------------------------
     // Simplification of Polynomials
@@ -121,7 +121,7 @@ private:
     @param lhs the left-hand side of the equation
     @param desc the what the eqaution represents (e.g. f1[20])
     */
-    uint add_karnaugh_table(const LeftHandSide& lhs, const string& desc); ///< Returns difficulty
+    void add_karnaugh_table(const LeftHandSide& lhs, const string& desc);
     const uint karn_size; ///<The maximum size of the karnaugh table in rows
     int no_lines[3]; ///<Used for karnaugh table minimisation
     int** input; ///<The input to the karnaugh minimisation

@@ -78,7 +78,7 @@ int main(int argc, char *argv[])
 {
     string crypto, init_opt, base_shift, format, outname;
     int outputs = 0, num = 1;
-    uint karnaugh = 0, xorcut = 7, deter_bits = 0, gen_deter_bits = 0, prob_bits = 0, seed = 0;
+    uint karnaugh = 0, xorcut = 7, prob_bits = 0, seed = 0;
     int noextmonomials = 0, xorclauses = 0, debug = 0, stats = 0, verbose = 0, linearize = 0;
     int permutate_vars = 0, permutate_clauses = 0, nopropagate = 0;
     const string cnfdir_help = "Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'";
@@ -90,8 +90,6 @@ int main(int argc, char *argv[])
     myflag("--noextmonomials", noextmonomials, "if set, extended monomials will not be used");
     add_arg("--init", init_opt, "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated");
     add_arg("--base-shift", base_shift, "Controls the base shifting. Can only be used to control the reference state variables");
-    add_arg("--deterBits", deter_bits, "Set thie many of the variables that have been determined to be 'best bits' to use when generating the cipher");
-    add_arg("--genDeterBits", gen_deter_bits, "Generate the given number of deterministic bits through a greedy randomised algorithm. NOTE: if the file has already been generated, it will be removed!");
     add_arg("--probBits", prob_bits, "Set this many reference state variables randomly");
     myflag("--xorclauses", xorclauses, "Use XOR clauses as per CryptoMiniSat (xors will not be cut)");
     add_arg("--seed", seed, "Seed can be given to generate different CNFs with different runs of the executable. Default is 0");
@@ -126,9 +124,6 @@ int main(int argc, char *argv[])
     }
 
     uint bits_of_help = 0;
-    bool told_which_help = false;
-    bool use_deterministic_help = false;
-    bool genDeterBits = false;
     uint howmany = 1;
     bool speed_test = true;
 
@@ -221,37 +216,11 @@ int main(int argc, char *argv[])
             cout << "Clauses will be permutated in the outputted CNF" << endl;
         }
 
-        if (program.is_used("--genDeterBits")) {
-            told_which_help = true;
-            genDeterBits = true;
-            bits_of_help = gen_deter_bits;
-            cout << "Generating " << bits_of_help << " deterministic bits through greedy randomised algorithm" << endl;
-        }
-
         if (program.is_used("--probBits")) {
-            if (told_which_help) {
-                cout << "You can only have at most one of the following options: genDeterBits, probBits, deterBits" << endl;
-                return -1;
-            }
-            told_which_help = true;
-            use_deterministic_help = false;
             bits_of_help = prob_bits;
-            cout << "Using probabilistic help bit calculation. Help bits given: " << bits_of_help << endl;
-        }
-
-        if (program.is_used("--deterBits")) {
-            if (told_which_help) {
-                cout << "You can only have at most one of the following options: genDeterBits, probBits, deterBits" << endl;
-                return -1;
-            }
-            told_which_help = true;
-            use_deterministic_help = true;
-            bits_of_help = deter_bits;
-            cout << "Using deterministic help bit calculation. Help bits given: " << bits_of_help << endl;
-        }
-
-        if (!told_which_help) {
-            cout << "You did not specify which help bit type we should be using. Therefore, using 0 help bits, which will probably mean an impossibly difficult solving (but does not neccessitate help bits)" << endl;
+            cout << "Help bits given: " << bits_of_help << endl;
+        } else {
+            cout << "No help bits given (--probBits), which will probably mean an impossibly difficult solving" << endl;
         }
 
         SolverAttrib::use_xor_clauses = xorclauses;
@@ -282,10 +251,6 @@ int main(int argc, char *argv[])
         }
 
         if (debug) {
-            if (genDeterBits) {
-                cout << "When generating the best deterministic help bit, debug mode cannot be turned on!" << endl;
-                return -1;
-            }
             cout << "Using debug mode: all problems will be Satisfiable, as the given help bits will all be correct" << endl;
             speed_test = false;
         } else {
@@ -318,24 +283,13 @@ int main(int argc, char *argv[])
         Polynomial::init_temps();
         EquationsToSat::init_temps();
         
-        if (genDeterBits)  {
-            GrainOfSalt grain(0, true);
-            for (uint i = 0; i < bits_of_help; i++) {
-                grain.best_bit_test(10);
-            }
+        GrainOfSalt grain(bits_of_help);
+        if (speed_test) {
+            grain.speed_test(howmany);
         } else {
-            GrainOfSalt grain(bits_of_help, use_deterministic_help);
-            
-            if (speed_test) {
-                grain.speed_test(howmany);
-            } else {
-                grain.debug(howmany);
-            }
-            
-            std::cout << "Outputted " << howmany << " problem(s) to " << (cpd.outName.empty() ? cpd.cnfDir : cpd.outName + "-*") << endl;
+            grain.debug(howmany);
         }
-        
-            
+        std::cout << "Outputted " << howmany << " problem(s) to " << (cpd.outName.empty() ? cpd.cnfDir : cpd.outName + "-*") << endl;
     } catch (string s) {
         cout << "Error:" << s << endl;
         return 1;
