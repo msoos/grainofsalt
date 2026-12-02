@@ -13,6 +13,8 @@ zero_out =
 [defaults]
 outputs = 160
 karnaugh = 0
+help_bits = 130
+init = no
 
 [output]
 sr0-1

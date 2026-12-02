@@ -181,7 +181,7 @@ CipherFile read_cipher_file(const string& path)
     for (const auto& [key, l] : header)
         if (!header_keys.count(key)) Where{path, l.num}.fail("unknown setting '" + key + "'");
     for (const auto& [key, l] : defaults)
-        if (key != "outputs" && key != "karnaugh") Where{path, l.num}.fail("unknown setting '" + key + "' in [defaults]");
+        if (key != "outputs" && key != "karnaugh" && key != "help_bits" && key != "init") Where{path, l.num}.fail("unknown setting '" + key + "' in [defaults]");
 
     auto value = [&](const string& key) { return header.count(key) ? header[key].text : string(); };
     auto where = [&](const string& key) { return Where{path, header.count(key) ? header[key].num : 0}; };
@@ -215,6 +215,13 @@ CipherFile read_cipher_file(const string& path)
     }
     if (defaults.count("karnaugh"))
         c.default_karnaugh = get_uint(Where{path, defaults["karnaugh"].num}, defaults["karnaugh"].text, "karnaugh");
+    if (defaults.count("help_bits"))
+        c.default_help_bits = get_uint(Where{path, defaults["help_bits"].num}, defaults["help_bits"].text, "help_bits");
+    if (defaults.count("init")) {
+        const Line& l = defaults["init"];
+        if (l.text != "yes" && l.text != "no") Where{path, l.num}.fail("'init' must be yes or no, not '" + l.text + "'");
+        c.default_init = l.text == "yes";
+    }
 
     std::set<string> expected = {"output"};
     for (uint i = 0; i < c.filters; i++) expected.insert("f" + to_string(i));

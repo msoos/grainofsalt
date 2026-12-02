@@ -13,7 +13,7 @@ export const cipher = (name: string) => CIPHERS.find((x) => x.name === name)!;
 
 export function params(c: CipherDef, over: Partial<Params> = {}): Params {
   const cfg = parseConfig(c.text);
-  return { outputs: cfg.outputs!, helpBits: c.helpBits, helpCorrect: true, init: false, karnaugh: cfg.karnaugh!,
+  return { outputs: cfg.outputs!, helpBits: cfg.helpBits!, helpCorrect: true, init: cfg.init ?? cfg.initClock > 0, karnaugh: cfg.karnaugh!,
     xorcut: 7, xorClauses: false, extMonomials: true, propagate: true, seed: 0, ...over };
 }
 

@@ -67,7 +67,7 @@ void GrainOfSalt::pick_help_bits()
     if (num_help_bits > cumulated_sr_size)
         throw("The cumulated size of all SRs is smaller than the number of help bits you gave, " + lexical_cast<string>(num_help_bits) +" !");
     if (cpd.init_clock > 0 && num_help_bits > cumulated_free_sr_positions)
-        throw("The cumulated size of all SRs minus tweakable+one_out+zero_out positions is only " + lexical_cast<string>(cumulated_free_sr_positions) + ", but you gave " + lexical_cast<string>(num_help_bits) + " help bits! Remove some help bits.");
+        throw("The cumulated size of all SRs minus tweakable+one_out+zero_out positions is only " + lexical_cast<string>(cumulated_free_sr_positions) + ", but you gave " + lexical_cast<string>(num_help_bits) + " help bits! Give fewer with --probBits, or --init no.");
 
     help_bits.clear();
     while (help_bits.size() < num_help_bits) {

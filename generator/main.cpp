@@ -88,9 +88,9 @@ int main(int argc, char *argv[])
     add_arg("--karnaugh", karnaugh, "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is the cipher file's [defaults] karnaugh, or 0, i.e. karnaugh is not used");
     add_arg("--xorcut", xorcut, "set maximum length after which the XOR is cut into at least 2 pieces. Default is 7");
     myflag("--noextmonomials", noextmonomials, "if set, extended monomials will not be used");
-    add_arg("--init", init_opt, "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated");
+    add_arg("--init", init_opt, "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated. Default is the cipher file's [defaults] init, or yes");
     add_arg("--base-shift", base_shift, "Controls the base shifting. Can only be used to control the reference state variables");
-    add_arg("--probBits", prob_bits, "Set this many reference state variables randomly");
+    add_arg("--probBits", prob_bits, "Set this many reference state variables randomly. Default is the cipher file's [defaults] help_bits, or 0");
     myflag("--xorclauses", xorclauses, "Use XOR clauses as per CryptoMiniSat (xors will not be cut)");
     add_arg("--seed", seed, "Seed can be given to generate different CNFs with different runs of the executable. Default is 0");
     myflag("--debug", debug, "If set, all CNF-s will be Satisfiable, since the help bits given will all be correct");
@@ -160,7 +160,9 @@ int main(int argc, char *argv[])
 
         cpd.reserve_vars();
 
-        if (program.is_used("--init")) {
+        if (!program.is_used("--init") && cpd.file.default_init)
+            init_opt = *cpd.file.default_init ? "yes" : "no";
+        if (!init_opt.empty()) {
             if (init_opt == "yes") {
                 cout << "Initialisation clock set to " << cpd.init_clock  << ", the default given in the crypto function's description" << endl;
             } else if (init_opt == "no") {
@@ -223,12 +225,11 @@ int main(int argc, char *argv[])
             cout << "Clauses will be permutated in the outputted CNF" << endl;
         }
 
-        if (program.is_used("--probBits")) {
-            bits_of_help = prob_bits;
+        bits_of_help = program.is_used("--probBits") ? prob_bits : cpd.file.default_help_bits.value_or(0);
+        if (bits_of_help > 0)
             cout << "Help bits given: " << bits_of_help << endl;
-        } else {
+        else
             cout << "No help bits given (--probBits), which will probably mean an impossibly difficult solving" << endl;
-        }
 
         SolverAttrib::use_xor_clauses = xorclauses;
         if (xorclauses) {

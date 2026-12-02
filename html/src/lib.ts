@@ -20,6 +20,8 @@ export interface Config {
   initClock: number;
   outputs?: number;  // from [defaults]
   karnaugh?: number;
+  helpBits?: number;
+  init?: boolean;
 }
 
 export type Grid = boolean[][];  // [register][bit]
@@ -62,7 +64,8 @@ export function parseConfig(text: string): Config {
   const num = (v: string | undefined) => (v === undefined || v === "" ? undefined : parseInt(v, 10));
   return {
     label: top.label ?? "", srSizes, filters: num(top.filters) ?? 0, initClock: num(top.init_clock) ?? 0,
-    outputs: num(defaults.outputs), karnaugh: num(defaults.karnaugh),
+    outputs: num(defaults.outputs), karnaugh: num(defaults.karnaugh), helpBits: num(defaults.help_bits),
+    init: defaults.init === undefined ? undefined : defaults.init === "yes",
   };
 }
 

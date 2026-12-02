@@ -51,7 +51,8 @@ that both builds write identical files (it needs `node`).
 
 This writes 100 CNFs to `satfiles/`, each encoding Grain with a random
 internal state, 160 bits of observed keystream (the default in
-`grain.cipher`) and 70 randomly guessed state bits ("help bits"). Without help bits most instances are far too hard to solve.
+`grain.cipher`) and 70 randomly guessed state bits ("help bits"; the
+default in `grain.cipher` is 130, which gives quickly solved instances). Without help bits most instances are far too hard to solve.
 
 Each `X.cnf` comes with `X.output`: the true state as `variable  true|false`
 lines, or `UNSAT` if some help bit was guessed wrong.
@@ -63,12 +64,12 @@ Most important options (see `./grainofsalt --help` for all):
 | --- | --- |
 | `--crypto FILE` | cipher to use: a `.cipher` file, e.g. `ciphers/grain.cipher` |
 | `--outputs N` | number of keystream bits observed (default: the cipher file's) |
-| `--probBits N` | number of state bits given, each guessed at random |
+| `--probBits N` | number of state bits given, each guessed at random (default: the cipher file's, or 0) |
 | `--debug` | make every help bit correct, so every CNF is satisfiable |
 | `--num N` | number of instances to generate (default 1) |
 | `--seed N` | random seed (default 0) |
 | `--cnfDir DIR` | output directory (default `satfiles`) |
-| `--init yes` | include the cipher's initialisation phase |
+| `--init yes\|no` | include the cipher's initialisation phase (default: the cipher file's, or yes) |
 | `--xorclauses` | emit native XOR clauses (`x ...` lines) for CryptoMiniSat |
 | `--karnaugh N` | use Karnaugh-map minimisation for functions with up to N monomials (default: the cipher file's, or 0) |
 | `--format F` | `cnf` (default), `anf` or `both` |
@@ -137,9 +138,11 @@ tweakable = sr1-0...63          # IV: set at random (only with initialisation)
 one_out = sr1-64...79           # set to 1 (only with initialisation)
 zero_out =                      # set to 0 (only with initialisation)
 
-[defaults]                      # when --outputs or --karnaugh is not given
+[defaults]                      # when --outputs, --karnaugh, --probBits or --init is not given
 outputs = 160
 karnaugh = 0
+help_bits = 130
+init = no
 
 [output]
 sr0-1

@@ -13,6 +13,7 @@ zero_out =
 [defaults]
 outputs = 177
 karnaugh = 0
+help_bits = 70
 
 [output]
 sr0-0

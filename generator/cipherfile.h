@@ -38,6 +38,8 @@ struct CipherFile
 
     std::optional<uint> default_outputs;
     std::optional<uint> default_karnaugh;
+    std::optional<uint> default_help_bits;
+    std::optional<bool> default_init;
 
     CipherFunction output;
     vector<CipherFunction> filter; ///<f0, f1, ...

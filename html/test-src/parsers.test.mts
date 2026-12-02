@@ -15,8 +15,8 @@ test("parsers", () => {
   assert.deepEqual(cnfStats("c t pmc\np cnf 3 3\n1 2 0\nx1 3 0\n-2 0\n"), { vars: 3, clauses: 2, xors: 1 });
   for (const c of CIPHERS) {
     const cfg = parseConfig(c.text);
-    assert.ok(cfg.srSizes.length > 0 && cfg.label && cfg.outputs! > 0 && cfg.karnaugh !== undefined, c.name);
+    assert.ok(cfg.srSizes.length > 0 && cfg.label && cfg.outputs! > 0 && cfg.karnaugh !== undefined && cfg.helpBits! > 0, c.name);
   }
   assert.deepEqual(parseConfig("# c\ninit_clock = 4\nsr_size = 3, 5  # x\n[defaults]\noutputs = 9\n[output]\nsr0-1\n"),
-    { label: "", srSizes: [3, 5], filters: 0, initClock: 4, outputs: 9, karnaugh: undefined });
+    { label: "", srSizes: [3, 5], filters: 0, initClock: 4, outputs: 9, karnaugh: undefined, helpBits: undefined, init: undefined });
 });

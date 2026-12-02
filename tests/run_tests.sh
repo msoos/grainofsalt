@@ -9,9 +9,11 @@ trap 'rm -rf "$out"' EXIT
 
 # each CNF must be SAT under the true state from its .output, UNSAT with one state bit flipped
 failed=0
-for cipher in grain trivium bivium crypto1 hitag2; do
-    echo "== $cipher"
-    "$bin" --crypto "$root/ciphers/$cipher.cipher" --num 3 --probBits 0 --outname "$out/$cipher" > "$out/$cipher.log"
+for spec in "grain" "grain --init yes" "trivium" "bivium" "crypto1" "hitag2"; do
+    set -- $spec
+    cipher=$1; shift
+    echo "== $spec"
+    "$bin" --crypto "$root/ciphers/$cipher.cipher" "$@" --num 3 --probBits 0 --outname "$out/$cipher" > "$out/$cipher.log"
     for cnf in "$out/$cipher"-*.cnf; do
         awk '{print ($2 == "true") ? $1 : -$1}' "${cnf%.cnf}.output" > "$out/assump"
         awk 'NR == 1 {print -$1; next} {print}' "$out/assump" > "$out/flipped"

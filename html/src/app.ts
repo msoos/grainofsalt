@@ -103,8 +103,9 @@ function loadCipher(name: string) {
   $<HTMLTextAreaElement>("file-text").value = text;
   const c = parseConfig(text);
   $<HTMLInputElement>("outputs").value = String(c.outputs ?? 100);
-  $<HTMLInputElement>("help").value = String(cipher.helpBits);
+  $<HTMLInputElement>("help").value = String(c.helpBits ?? 0);
   $<HTMLInputElement>("karnaugh").value = String(c.karnaugh ?? 0);
+  $<HTMLInputElement>("init").checked = c.init ?? c.initClock > 0;
   configChanged();
 }
 
