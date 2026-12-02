@@ -25,11 +25,8 @@ sudo pacman -S base-devel cmake boost gmp
 sudo dnf install gcc-c++ cmake boost-devel gmp-devel
 ```
 
-Build inside the `build` directory, since the cipher descriptions live there
-and `grainofsalt` reads them from the current directory:
-
 ```sh
-cd build
+mkdir build && cd build
 cmake ..
 make -j$(nproc)
 ```
@@ -48,15 +45,13 @@ that both builds write identical files (it needs `node`).
 
 ## Usage
 
-Run from the `build` directory:
-
 ```sh
-./grainofsalt --crypto grain --outputs 160 --probBits 70 --num 100
+./grainofsalt --crypto ../ciphers/grain.cipher --probBits 70 --num 100
 ```
 
 This writes 100 CNFs to `satfiles/`, each encoding Grain with a random
-internal state, 160 bits of observed keystream and 70 randomly guessed state
-bits ("help bits"). Without help bits most instances are far too hard to solve.
+internal state, 160 bits of observed keystream (the default in
+`grain.cipher`) and 70 randomly guessed state bits ("help bits"). Without help bits most instances are far too hard to solve.
 
 Each `X.cnf` comes with `X.output`: the true state as `variable  true|false`
 lines, or `UNSAT` if some help bit was guessed wrong.
@@ -66,8 +61,8 @@ Most important options (see `./grainofsalt --help` for all):
 
 | Option | Meaning |
 | --- | --- |
-| `--crypto NAME` | cipher to use: a directory under the current one, or a path to it |
-| `--outputs N` | number of keystream bits observed |
+| `--crypto FILE` | cipher to use: a `.cipher` file, e.g. `ciphers/grain.cipher` |
+| `--outputs N` | number of keystream bits observed (default: the cipher file's) |
 | `--probBits N` | number of state bits given, each guessed at random |
 | `--debug` | make every help bit correct, so every CNF is satisfiable |
 | `--num N` | number of instances to generate (default 1) |
@@ -75,12 +70,12 @@ Most important options (see `./grainofsalt --help` for all):
 | `--cnfDir DIR` | output directory (default `satfiles`) |
 | `--init yes` | include the cipher's initialisation phase |
 | `--xorclauses` | emit native XOR clauses (`x ...` lines) for CryptoMiniSat |
-| `--karnaugh N` | use Karnaugh-map minimisation for functions with up to N monomials |
+| `--karnaugh N` | use Karnaugh-map minimisation for functions with up to N monomials (default: the cipher file's, or 0) |
 | `--format F` | `cnf` (default), `anf` or `both` |
 | `--outname STEM` | write instance n to `STEM-n.cnf`, `STEM-n.output`, ... |
 
-Settings that give reasonably hard but solvable instances are listed in
-[`build/good_default_options.txt`](build/good_default_options.txt).
+The first lines of each bundled cipher file give settings for reasonably
+hard but solvable instances.
 
 ## Bosphorus and counting solutions
 
@@ -129,20 +124,43 @@ python3 -m http.server          # http://localhost:8000
 
 ## Describing a cipher
 
-Each cipher is a directory under `build/`, e.g. `build/grain/`:
+A cipher is one file, e.g. [`ciphers/grain.cipher`](ciphers/grain.cipher)
+(shortened here):
 
 ```
-grain/config                       register sizes, number of filters, init clocks, ...
-grain/functions/output.txt         output function
-grain/functions/f0.txt             filter function 0
-grain/functions/sr0/feedback.txt   feedback of shift register 0
-grain/functions/sr0/feedback_init.txt   feedback during initialisation (optional)
+label = Grain v1
+sr_size = 80, 80                # shift register sizes
+filters = 1                     # filter functions f0, f1, ...
+init_clock = 160                # clocks of the initialisation phase
+linearizable_sr_during_norm = 1
+tweakable = sr1-0...63          # IV: set at random (only with initialisation)
+one_out = sr1-64...79           # set to 1 (only with initialisation)
+zero_out =                      # set to 0 (only with initialisation)
+
+[defaults]                      # when --outputs or --karnaugh is not given
+outputs = 160
+karnaugh = 0
+
+[output]
+sr0-1
+sr1-3 sr1-64
+...
+
+[f0]
+...
+
+[sr0.feedback]
+...
+
+[sr0.feedback_init]             # only when init_clock > 0
+...
 ```
 
-Function files are in ANF: each line is a monomial (variables separated by
+Functions are in ANF: each line is a monomial (variables separated by
 spaces, ANDed together) and the lines are XORed together. `srX-N` is bit `N`
-of shift register `X`, `fX` is the output of filter function `X`. For example,
-the line `sr1-3 sr1-64` contributes `sr1[3] * sr1[64]`.
+of shift register `X`, `fX` is the output of filter function `X`, and `x`
+alone on a line is the constant 1. For example, the line `sr1-3 sr1-64`
+contributes `sr1[3] * sr1[64]`. `#` starts a comment.
 
 ## Testing
 

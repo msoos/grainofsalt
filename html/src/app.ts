@@ -3,7 +3,7 @@
 
 import { CIPHERS, CipherDef } from "./ciphers.js";
 import {
-  Params, Grid, CIPHER_DIR, OUT, generatorArgs, parseConfig, parseState, parseSolver,
+  Params, Grid, CIPHER_FILE, OUT, generatorArgs, parseConfig, parseState, parseSolver,
   stateOf, cnfStats, anfStats, hex,
 } from "./lib.js";
 
@@ -76,7 +76,7 @@ function stopAll() {
 // ---------------------------------------------------------------- cipher editor
 
 let cipher: CipherDef = CIPHERS[0];
-let files: Record<string, string> = {};
+let text = "";
 
 // everything derived from a generated problem, and anything still running
 function clearResults() {
@@ -99,28 +99,18 @@ function clearResults() {
 function loadCipher(name: string) {
   clearResults();
   cipher = CIPHERS.find((c) => c.name === name) ?? CIPHERS[0];
-  files = { ...cipher.files };
-  $<HTMLInputElement>("outputs").value = String(cipher.outputs);
+  text = cipher.text;
+  $<HTMLTextAreaElement>("file-text").value = text;
+  const c = parseConfig(text);
+  $<HTMLInputElement>("outputs").value = String(c.outputs ?? 100);
   $<HTMLInputElement>("help").value = String(cipher.helpBits);
-  $<HTMLInputElement>("karnaugh").value = String(cipher.karnaugh);
-  fillFileList();
+  $<HTMLInputElement>("karnaugh").value = String(c.karnaugh ?? 0);
   configChanged();
-}
-
-function fillFileList(select = "config") {
-  const sel = $<HTMLSelectElement>("file");
-  sel.replaceChildren(...Object.keys(files).map((p) => {
-    const o = el("option", "", p);
-    o.value = p;
-    return o;
-  }));
-  sel.value = select;
-  $<HTMLTextAreaElement>("file-text").value = files[sel.value];
 }
 
 function configChanged() {
   try {
-    const c = parseConfig(files["config"]);
+    const c = parseConfig(text);
     $<HTMLInputElement>("init").disabled = c.initClock === 0;
     $("cipher-info").textContent = `${c.srSizes.length} shift register(s) of ${c.srSizes.join(", ")} bits, `
       + `${c.filters} filter(s), ${c.initClock ? `${c.initClock} initialisation clocks` : "no initialisation"}`;
@@ -141,16 +131,10 @@ function params(): Params {
 
 // ---------------------------------------------------------------- generate and solve
 
-function cipherFiles(): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [p, t] of Object.entries(files)) out[`${CIPHER_DIR}/${p}`] = t;
-  return out;
-}
-
 async function generate(p: Params): Promise<Problem> {
-  const cfg = parseConfig(files["config"]);
+  const cfg = parseConfig(text);
   const outs = [`${OUT}-1.cnf`, `${OUT}-1.output`, `${OUT}-1.anf`];
-  const r = await runTool("grainofsalt", generatorArgs(p, cfg.initClock), cipherFiles(), outs);
+  const r = await runTool("grainofsalt", generatorArgs(p, cfg.initClock), { [CIPHER_FILE]: text }, outs);
   if (r.status !== 0 || !r.files[outs[0]]) {
     const msg = (r.stdout.split("\n").filter((l) => /error|cannot|must|wrong/i.test(l)).pop() ?? "") || r.stderr;
     throw new Error(`generator failed: ${msg.trim() || "exit status " + r.status}`);
@@ -279,17 +263,14 @@ async function init() {
 
   const sel = $<HTMLSelectElement>("cipher");
   sel.replaceChildren(...CIPHERS.map((c) => {
-    const o = el("option", "", c.label);
+    const o = el("option", "", parseConfig(c.text).label || c.name);
     o.value = c.name;
     return o;
   }));
   sel.onchange = () => loadCipher(sel.value);
-  $<HTMLSelectElement>("file").onchange = () => {
-    $<HTMLTextAreaElement>("file-text").value = files[$<HTMLSelectElement>("file").value];
-  };
   $<HTMLTextAreaElement>("file-text").oninput = () => {
-    files[$<HTMLSelectElement>("file").value] = $<HTMLTextAreaElement>("file-text").value;
-    if ($<HTMLSelectElement>("file").value === "config") configChanged();
+    text = $<HTMLTextAreaElement>("file-text").value;
+    configChanged();
   };
   $("reset").onclick = () => loadCipher(cipher.name);
   $("generate").onclick = onGenerate;

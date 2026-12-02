@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { CIPHERS, CipherDef } from "../ciphers.js";
-import { Params, CIPHER_DIR, OUT, generatorArgs, parseConfig, parseState, parseSolver, stateOf } from "../lib.js";
+import { Params, CIPHER_FILE, OUT, generatorArgs, parseConfig, parseState, parseSolver, stateOf } from "../lib.js";
 import { runTool } from "./tools.mjs";
 
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -12,14 +12,14 @@ export const T = { timeout: 30000 };
 export const cipher = (name: string) => CIPHERS.find((x) => x.name === name)!;
 
 export function params(c: CipherDef, over: Partial<Params> = {}): Params {
-  return { outputs: c.outputs, helpBits: c.helpBits, helpCorrect: true, init: false, karnaugh: c.karnaugh,
+  const cfg = parseConfig(c.text);
+  return { outputs: cfg.outputs!, helpBits: c.helpBits, helpCorrect: true, init: false, karnaugh: cfg.karnaugh!,
     xorcut: 7, xorClauses: false, extMonomials: true, propagate: true, seed: 0, ...over };
 }
 
 export async function generate(c: CipherDef, p: Params) {
-  const files: Record<string, string> = {};
-  for (const [f, t] of Object.entries(c.files)) files[`${CIPHER_DIR}/${f}`] = t;
-  const cfg = parseConfig(c.files["config"]);
+  const files = { [CIPHER_FILE]: c.text };
+  const cfg = parseConfig(c.text);
   const outs = [`${OUT}-1.cnf`, `${OUT}-1.output`, `${OUT}-1.anf`];
   const r = await runTool("grainofsalt", generatorArgs(p, cfg.initClock), files, outs);
   assert.equal(r.status, 0, r.stdout.slice(-500) + r.stderr);

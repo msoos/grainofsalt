@@ -37,7 +37,7 @@
       border-radius: 6px; padding: 6px 8px; }
     input[type=number] { width: 90px; }
     textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
-    #file-text { height: 220px; resize: vertical; margin-top: 8px; }
+    #file-text { height: 320px; resize: vertical; margin-top: 8px; }
     #cnf-view { height: 220px; resize: vertical; }
     .params { display: grid; grid-template-columns: repeat(2, max-content max-content); gap: 8px 14px; align-items: center; }
     @media (max-width: 520px) { .params { grid-template-columns: max-content max-content; } }
@@ -76,14 +76,10 @@
           <button id="reset">Reset</button>
         </div>
         <p id="cipher-info" class="muted"></p>
-        <div class="row">
-          <label class="muted" for="file">Description file</label>
-          <select id="file"></select>
-        </div>
         <textarea id="file-text" spellcheck="false"></textarea>
-        <p class="muted">Each line of a function file is a monomial (an AND of its variables), and the lines
-          are XORed. <code>srX-N</code> is bit N of shift register X, <code>fX</code> filter function X,
-          <code>x</code> the constant 1. See the
+        <p class="muted">Settings come first, then one <code>[section]</code> per function. Each line of a
+          function is a monomial (an AND of its variables), and the lines are XORed. <code>srX-N</code> is bit N
+          of shift register X, <code>fX</code> filter function X, <code>x</code> the constant 1. See the
           <a href="https://github.com/msoos/grainofsalt#describing-a-cipher">README</a>.</p>
         <div class="row">
           <button id="generate" class="primary">Generate</button>

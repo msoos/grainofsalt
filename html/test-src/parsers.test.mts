@@ -13,5 +13,10 @@ test("parsers", () => {
   assert.deepEqual(stateOf(s.models[0], [[1, 2], [3]]), [[true, false], [true]]);
   assert.equal(parseSolver("s UNSATISFIABLE\n").status, "UNSAT");
   assert.deepEqual(cnfStats("c t pmc\np cnf 3 3\n1 2 0\nx1 3 0\n-2 0\n"), { vars: 3, clauses: 2, xors: 1 });
-  for (const c of CIPHERS) assert.ok(parseConfig(c.files["config"]).srSizes.length > 0, c.name);
+  for (const c of CIPHERS) {
+    const cfg = parseConfig(c.text);
+    assert.ok(cfg.srSizes.length > 0 && cfg.label && cfg.outputs! > 0 && cfg.karnaugh !== undefined, c.name);
+  }
+  assert.deepEqual(parseConfig("# c\ninit_clock = 4\nsr_size = 3, 5  # x\n[defaults]\noutputs = 9\n[output]\nsr0-1\n"),
+    { label: "", srSizes: [3, 5], filters: 0, initClock: 4, outputs: 9, karnaugh: undefined });
 });

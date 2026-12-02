@@ -14,9 +14,12 @@ export interface Params {
 }
 
 export interface Config {
+  label: string;
   srSizes: number[];
   filters: number;
   initClock: number;
+  outputs?: number;  // from [defaults]
+  karnaugh?: number;
 }
 
 export type Grid = boolean[][];  // [register][bit]
@@ -26,11 +29,11 @@ export interface SolverResult {
   models: Set<number>[];  // the variables set to true, one set per solution
 }
 
-export const CIPHER_DIR = "/cipher";
+export const CIPHER_FILE = "/cipher.cipher";
 export const OUT = "/out/x";
 
 export function generatorArgs(p: Params, initClock: number): string[] {
-  const a = ["--crypto", CIPHER_DIR, "--outname", OUT, "--num", "1", "--format", "both",
+  const a = ["--crypto", CIPHER_FILE, "--outname", OUT, "--num", "1", "--format", "both",
     "--outputs", String(p.outputs), "--probBits", String(p.helpBits), "--seed", String(p.seed),
     "--karnaugh", String(p.karnaugh), "--xorcut", String(p.xorcut)];
   if (p.helpCorrect) a.push("--debug");
@@ -41,17 +44,26 @@ export function generatorArgs(p: Params, initClock: number): string[] {
   return a;
 }
 
-// the generator reads a fixed line order: sr_size, linearizable (2 lines), filters, init_clock, ...
+// only the settings the page needs; the generator checks the whole file
 export function parseConfig(text: string): Config {
-  const lines = text.split("\n");
-  const value = (i: number, key: string) => {
-    const m = (lines[i] ?? "").match(new RegExp(`^\\s*${key}\\s*=\\s*(.*)$`));
-    if (!m) throw new Error(`config line ${i + 1} must be '${key} = ...'`);
-    return m[1].trim();
+  const top: Record<string, string> = {}, defaults: Record<string, string> = {};
+  let section = "";
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/#.*/, "").trim();
+    if (!line) continue;
+    if (line.startsWith("[")) { section = line.slice(1, -1).trim(); continue; }
+    const m = line.match(/^([\w.]+)\s*=\s*(.*)$/);
+    if (m && section === "") top[m[1]] = m[2].trim();
+    if (m && section === "defaults") defaults[m[1]] = m[2].trim();
+  }
+  if (!("sr_size" in top)) throw new Error("'sr_size' is missing");
+  const srSizes = top.sr_size.split(",").map((s) => parseInt(s, 10));
+  if (!srSizes.length || srSizes.some((n) => !(n > 0))) throw new Error("bad sr_size");
+  const num = (v: string | undefined) => (v === undefined || v === "" ? undefined : parseInt(v, 10));
+  return {
+    label: top.label ?? "", srSizes, filters: num(top.filters) ?? 0, initClock: num(top.init_clock) ?? 0,
+    outputs: num(defaults.outputs), karnaugh: num(defaults.karnaugh),
   };
-  const srSizes = value(0, "sr_size").split(",").map((s) => parseInt(s, 10));
-  if (!srSizes.length || srSizes.some((n) => !(n > 0))) throw new Error("config: bad sr_size");
-  return { srSizes, filters: parseInt(value(3, "filters"), 10) || 0, initClock: parseInt(value(4, "init_clock"), 10) || 0 };
 }
 
 // X.output / X.anf.output: "variable true|false" per state bit, register by register, or "UNSAT"
