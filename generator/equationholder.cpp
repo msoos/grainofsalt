@@ -141,7 +141,11 @@ void EquationHolder::linearize_linearizable()
     for (const auto& sr : cpd.linearizable_sr_during_norm) {
         if (old_verbose) cout << "SR" << sr << "(norm).." << flush;
 
-        DataElementRange range(sr_type, sr, cpd.init_clock, cpd.init_clock + cpd.sr_size[sr] + cpd.outputs);
+        // Only the bits fed back in the normal phase, so that the (possibly nonlinear) initialisation
+        // feedback is not substituted into them. Bit j is fed back at time j-sr_size going forwards,
+        // and at time j going backwards (below the base shift).
+        const uint from = cpd.sr_shift[sr] > cpd.init_clock ? cpd.init_clock : cpd.sr_size[sr] + cpd.init_clock;
+        DataElementRange range(sr_type, sr, from, cpd.init_clock + cpd.sr_size[sr] + cpd.outputs);
         eliminateBetween(range, range, false);
     }
     cpd.verbose = old_verbose;
