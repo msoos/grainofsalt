@@ -267,8 +267,11 @@ void CipherDesc::check_dont_clash(const vector<vector<uint> >& check1, const vec
 
 void CipherDesc::set_shift(uint which_sr, uint to_what)
 {
-    assert(to_what < cpd.init_clock + cpd.outputs);
     assert(which_sr < cpd.sr_num);
+    if (to_what >= cpd.init_clock + cpd.outputs)
+        throw("The shift of SR" + lexical_cast<string>(which_sr) + " (" + lexical_cast<string>(to_what)
+              + ") must be smaller than init_clock + outputs (" + lexical_cast<string>(cpd.init_clock)
+              + " + " + lexical_cast<string>(cpd.outputs) + ")");
     if (cpd.init_clock > 0 && !cpd.tweakable[which_sr].empty() && to_what > 0)
         throw("If an SR is tweakable, and init_clock>0, it cannot be shifted. This is not really a limitation, since if something can be tweaked, this should be taken advantage of. You shifted SR" + lexical_cast<string>(which_sr) + " by " + lexical_cast<string>(to_what) + ". Set its shift to 0 or set init_clock to 0");
 

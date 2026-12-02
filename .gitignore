@@ -5,3 +5,6 @@
 fuzz-out
 __pycache__
 /build-wasm
+dst80*
+keeloq*
+*-exptime*
