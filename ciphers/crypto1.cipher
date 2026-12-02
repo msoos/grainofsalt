@@ -1,0 +1,105 @@
+# Crypto-1 (MIFARE Classic)
+# harder instances: --outputs 56 --karnaugh 8 --base-shift 31 --probBits 10
+label = Crypto-1 (MIFARE Classic)
+sr_size = 48
+filters = 5
+init_clock = 0
+linearizable_sr_during_init =
+linearizable_sr_during_norm = 0
+tweakable =
+one_out =
+zero_out =
+
+[defaults]
+outputs = 56
+karnaugh = 8
+
+[output]
+f0
+f2 f0
+f3 f0
+f3 f1 f0
+f3 f2 f1
+f4
+f4 f0
+f4 f1 f0
+f4 f2 f1 f0
+f4 f3
+f4 f3 f0
+f4 f3 f1
+f4 f3 f2 f1
+
+[f0]
+sr0-9
+sr0-11
+sr0-11 sr0-9
+sr0-13 sr0-9
+sr0-13 sr0-11
+sr0-15 sr0-9
+sr0-15 sr0-13
+sr0-15 sr0-13 sr0-9
+sr0-15 sr0-13 sr0-11
+
+[f1]
+sr0-19 sr0-17
+sr0-21
+sr0-21 sr0-17
+sr0-21 sr0-19
+sr0-21 sr0-19 sr0-17
+sr0-23 sr0-17
+sr0-23 sr0-19
+sr0-23 sr0-21 sr0-17
+sr0-23 sr0-21 sr0-19
+
+[f2]
+sr0-27 sr0-25
+sr0-29
+sr0-29 sr0-25
+sr0-29 sr0-27
+sr0-29 sr0-27 sr0-25
+sr0-31 sr0-25
+sr0-31 sr0-27
+sr0-31 sr0-29 sr0-25
+sr0-31 sr0-29 sr0-27
+
+[f3]
+sr0-33
+sr0-35
+sr0-35 sr0-33
+sr0-37 sr0-33
+sr0-37 sr0-35
+sr0-39 sr0-33
+sr0-39 sr0-37
+sr0-39 sr0-37 sr0-33
+sr0-39 sr0-37 sr0-35
+
+[f4]
+sr0-43 sr0-41
+sr0-45
+sr0-45 sr0-41
+sr0-45 sr0-43
+sr0-45 sr0-43 sr0-41
+sr0-47 sr0-41
+sr0-47 sr0-43
+sr0-47 sr0-45 sr0-41
+sr0-47 sr0-45 sr0-43
+
+[sr0.feedback]
+sr0-0
+sr0-5
+sr0-9
+sr0-10
+sr0-12
+sr0-14
+sr0-15
+sr0-17
+sr0-19
+sr0-24
+sr0-25
+sr0-27
+sr0-29
+sr0-35
+sr0-39
+sr0-41
+sr0-42
+sr0-43

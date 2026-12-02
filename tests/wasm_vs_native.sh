@@ -9,8 +9,8 @@ trap 'rm -rf "$out"' EXIT
 
 one() {
     local tag=$1 cipher=$2; shift 2
-    "$native" --crypto "$root/build/$cipher" --outname "$out/$tag-native/x" "$@" > /dev/null
-    node "$root/tests/run_wasm.mjs" "$wasm" "$root/build/$cipher" "$out/$tag-wasm" -- "$@"
+    "$native" --crypto "$root/ciphers/$cipher.cipher" --outname "$out/$tag-native/x" "$@" > /dev/null
+    node "$root/tests/run_wasm.mjs" "$wasm" "$root/ciphers/$cipher.cipher" "$out/$tag-wasm" -- "$@"
     for d in native wasm; do
         for f in "$out/$tag-$d"/*; do grep -v "^c original command line" "$f" > "$f.cmp"; done
     done

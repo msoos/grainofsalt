@@ -1,13 +1,13 @@
-// usage: node run_wasm.mjs GRAINOFSALT.js CIPHER_DIR OUT_DIR -- [grainofsalt options]
-// Runs the WebAssembly build like the browser does: cipher files into its in-memory
-// FS as /cipher, --crypto /cipher --outname /out/x, then the output files back out.
+// usage: node run_wasm.mjs GRAINOFSALT.js CIPHER_FILE OUT_DIR -- [grainofsalt options]
+// Runs the WebAssembly build like the browser does: the cipher file into its in-memory
+// FS, --crypto /NAME.cipher --outname /out/x, then the output files back out.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 
-const [js, cipherDir, outDir, sep, ...args] = process.argv.slice(2);
-if (sep !== "--") throw new Error("usage: node run_wasm.mjs GRAINOFSALT.js CIPHER_DIR OUT_DIR -- [options]");
+const [js, cipherFile, outDir, sep, ...args] = process.argv.slice(2);
+if (sep !== "--") throw new Error("usage: node run_wasm.mjs GRAINOFSALT.js CIPHER_FILE OUT_DIR -- [options]");
 
 globalThis.Module = {
   noInitialRun: true,
@@ -15,18 +15,12 @@ globalThis.Module = {
   printErr: (t) => process.stderr.write(t + "\n"),
   onRuntimeInitialized() {
     const FS = globalThis.Module.FS;
-    const copyIn = (src, dst) => {
-      FS.mkdir(dst);
-      for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-        if (e.isDirectory()) copyIn(path.join(src, e.name), dst + "/" + e.name);
-        else FS.writeFile(dst + "/" + e.name, fs.readFileSync(path.join(src, e.name)));
-      }
-    };
-    copyIn(cipherDir, "/cipher");
+    const cipher = "/" + path.basename(cipherFile);
+    FS.writeFile(cipher, fs.readFileSync(cipherFile));
     FS.mkdir("/out");
     let status = 0;
     try {
-      globalThis.Module.callMain(["--crypto", "/cipher", "--outname", "/out/x", ...args]);
+      globalThis.Module.callMain(["--crypto", cipher, "--outname", "/out/x", ...args]);
     } catch (x) {
       // exit() inside the tool throws ExitStatus; anything else is a crash
       if (typeof x?.status === "number") status = x.status;

@@ -23,130 +23,59 @@
 #include <algorithm>
 #include <iostream>
 #include <map>
-#include <fstream>
-#include <boost/spirit/home/classic/core.hpp>
 
 #include "data_holder.h"
 #include "debug.h"
 #include "cipherdesc.h"
 
 using boost::lexical_cast;
-using std::ifstream;
 using std::make_pair;
 using std::cout;
 using std::endl;
 
 //#define DEBUG
-//#define DO_SIMPLIFY
+
+static FunctionData to_function_data(const CipherFunction& func)
+{
+    FunctionData data;
+    data.inverted = func.inverted;
+    for (const auto& mono : func.monomials) {
+        list<DataElement> elems;
+        for (const auto& v : mono)
+            elems.push_back(DataElement(v.filter ? filter_type : sr_type, v.which, v.index));
+        data.functiondata.push_back(elems);
+    }
+    data.functiondata.sort();
+    return data;
+}
+
+static vector<FunctionData> to_function_data(const vector<CipherFunction>& funcs)
+{
+    vector<FunctionData> out;
+    for (const auto& f : funcs) out.push_back(to_function_data(f));
+    return out;
+}
 
 FuncDataHolder::FuncDataHolder()
 {
-    sr_feedback_data.resize(cpd.sr_num);
-    if (cpd.init_clock > 0) sr_feedback_data_init.resize(cpd.sr_num);
+    const CipherFile& f = cpd.file;
+    sr_feedback_data = to_function_data(f.feedback);
+    if (cpd.init_clock > 0) sr_feedback_data_init = to_function_data(f.feedback_init);
+    filter_data = to_function_data(f.filter);
+    output_data.assign(cpd.no_ciphers, to_function_data(f.output));
 
-    for (uint i = 0; i < cpd.sr_num; i++) {
-        fs::path filename;
-        filename = get_functions_dir() / ("sr" + lexical_cast<string>(i)) / "feedback.txt";
-        read_file_multiline(filename.string().c_str(), sr_feedback_data[i]);
-
-        if (cpd.init_clock > 0)  {
-            fs::path filename;
-            filename = get_functions_dir() / ("sr" + lexical_cast<string>(i)) / "feedback_init.txt";
-            read_file_multiline(filename.string().c_str(), sr_feedback_data_init[i]);
+    if (cpd.verbose) {
+        for (uint i = 0; i < cpd.sr_num; i++) {
+            cout << "sr" << i << " feedback: " << sr_feedback_data[i] << endl;
+            if (cpd.init_clock > 0) cout << "sr" << i << " feedback_init: " << sr_feedback_data_init[i] << endl;
         }
+        for (uint i = 0; i < cpd.filter_num; i++) cout << "f" << i << ": " << filter_data[i] << endl;
+        cout << "output: " << output_data[0] << endl;
     }
 
     calculate_sr_feedback_reversed_s(sr_feedback_data, sr_feedback_data_reversed);
     if (cpd.init_clock > 0)
         calculate_sr_feedback_reversed_s(sr_feedback_data_init, sr_feedback_data_reversed_init);
-
-    filter_data.resize(cpd.filter_num);
-    for (uint i = 0; i < cpd.filter_num; i++) {
-        fs::path filename;
-        filename = get_functions_dir() / ("f" + lexical_cast<string>(i) + ".txt");
-        read_file_multiline(filename.string().c_str(), filter_data[i]);
-#ifdef DO_SIMPLIFY
-        simplify(filter_data[i]);
-#endif
-    }
-
-    output_data.resize(cpd.no_ciphers);
-    for (uint i = 0; i < cpd.no_ciphers; i++) {
-        assert(i == 0);
-        fs::path filename;
-        filename = get_functions_dir() / ("output.txt");
-        read_file_multiline(filename.string().c_str(), output_data[i]);
-#ifdef DO_SIMPLIFY
-        simplify(output_data[i]);
-#endif
-    }
-}
-
-void FuncDataHolder::read_file_multiline(const char* filename, FunctionData& processed) const
-{
-    ifstream file;
-    file.open(filename);
-    //if ( !file ) throw("OOps, file " + string(filename) + " could not be opened!");
-    if (cpd.verbose)
-        cout << "reading file: " << filename << endl;
-
-    string lineread;
-    while (getline(file, lineread)) {
-        bool inversion_on_line = false;
-        list<DataElement> tmp;
-        string::iterator it = lineread.begin();
-        while ( it != lineread.end()) {
-            element_type type;
-            uint which_of_type = 0;
-            uint var = 0;
-
-            parse_info<string::iterator> info;
-
-            info = parse(it, lineread.end(), (*space_p >> chseq<>("sr") >> uint_p[assign_a(which_of_type)] >> '-' >> uint_p[assign_a(var)]));
-
-            if (info.hit) {
-                type = sr_type;
-                if (which_of_type  >= cpd.sr_num)
-                    throw("The SR this file refers to doesn't exist!");
-                it = info.stop;
-
-                tmp.push_back(DataElement(type, which_of_type, var));
-                continue;
-            }
-
-            info = parse(it, lineread.end(), (*space_p >> chseq<>("f") >> uint_p[assign_a(which_of_type)]));
-            var = 0;
-            if (info.hit) {
-                type = filter_type;
-                if (which_of_type  >= cpd.filter_num)
-                    throw("The filter this file refers to doesn't exist!");
-                it = info.stop;
-
-                tmp.push_back(DataElement(type, which_of_type, var));
-                continue;
-            }
-            
-            info = parse(it, lineread.end(), (*space_p >> chseq<>("x") >> *space_p));
-            if (info.hit) {
-                if (!tmp.empty()) throw("You cannot have inversion and a monomial in the same line in the function description");
-                inversion_on_line = true;
-                break;
-            }
-            
-            throw("data file contains bad filter/shift register specifier on line:\n" + lineread + "\npart " + *it + " ! (maybe trailing space?)");
-        }
-        if (!tmp.empty()) processed.functiondata.push_back(tmp);
-        else if (inversion_on_line) processed.inverted ^= true;
-        else throw("Ooops, something bad with parsing the function file. Maybe an empty line?");
-    }
-
-    processed.functiondata.sort();
-    file.close();
-
-    if (processed.functiondata.empty() && processed.inverted == false)
-        throw("File didn't contain a single thing!");
-
-    if (cpd.verbose) cout << processed << endl;
 }
 
 void FuncDataHolder::calculate_sr_feedback_reversed_s(const vector<FunctionData>& normal, vector<FunctionData>& reversed)
@@ -199,14 +128,6 @@ void FuncDataHolder::calculate_sr_feedback_reversed_s(const vector<FunctionData>
             cout << "-------------" << endl <<"reversed[" << i << "]:" << sr_feedback_data_reversed[i] << endl << endl;
 #endif
         }
-}
-
-fs::path FuncDataHolder::get_functions_dir() const
-{
-    fs::path dirname(cpd.get_cipher_path());
-    dirname /= "functions";
-
-    return dirname;
 }
 
 ostream& operator << (ostream& os, const FunctionData& data)

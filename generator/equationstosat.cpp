@@ -18,6 +18,7 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#include <iterator>
 #include <sstream>
 #include <boost/lexical_cast.hpp>
 #include <set>

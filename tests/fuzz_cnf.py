@@ -66,31 +66,30 @@ class Cipher:
         rest = [m for m in rest if m == "x" or m != lin]
         return [lin] + rest
 
-    def write(self, d):
-        fd = os.path.join(d, "functions")
-        for i in range(self.nsr):
-            os.makedirs(os.path.join(fd, f"sr{i}"))
-        rng = lambda kind: ",".join(f"sr{i}-{lo}...{hi}" for i, lo, hi in self.ranges[kind])
-        lin_norm = ",".join(str(i) for i in range(self.nsr) if self.lfsr[i])
-        with open(os.path.join(d, "config"), "w") as f:
-            f.write(f"sr_size = {','.join(map(str, self.sizes))}\n"
-                    f"linearizable_sr_during_init =\n"
-                    f"linearizable_sr_during_norm = {lin_norm}\n"
-                    f"filters = {self.nfilt}\n"
-                    f"init_clock = {self.init_clock}\n"
-                    f"tweakable = {rng('tweakable')}\n"
-                    f"one_out = {rng('one_out')}\n"
-                    f"zero_out = {rng('zero_out')}\n")
-        put = lambda path, func: open(os.path.join(fd, path), "w").write(
-            "".join("x\n" if m == "x" else " ".join(f"sr{j}-{x}" if t == "sr" else f"f{j}" for t, j, x in m) + "\n"
-                    for m in func))
-        put("output.txt", self.output)
+    def write(self, path):
+        rng = lambda kind: ", ".join(f"sr{i}-{lo}...{hi}" for i, lo, hi in self.ranges[kind])
+        lin_norm = ", ".join(str(i) for i in range(self.nsr) if self.lfsr[i])
+        out = [f"sr_size = {', '.join(map(str, self.sizes))}",
+               f"filters = {self.nfilt}",
+               f"init_clock = {self.init_clock}",
+               f"linearizable_sr_during_norm = {lin_norm}",
+               f"tweakable = {rng('tweakable')}",
+               f"one_out = {rng('one_out')}",
+               f"zero_out = {rng('zero_out')}"]
+
+        def put(section, func):
+            out.append(f"[{section}]")
+            out.extend("x" if m == "x" else " ".join(f"sr{j}-{x}" if t == "sr" else f"f{j}" for t, j, x in m)
+                       for m in func)
+        put("output", self.output)
         for k, func in enumerate(self.filters):
-            put(f"f{k}.txt", func)
+            put(f"f{k}", func)
         for i in range(self.nsr):
-            put(f"sr{i}/feedback.txt", self.fb[i])
+            put(f"sr{i}.feedback", self.fb[i])
             if self.fb_init:
-                put(f"sr{i}/feedback_init.txt", self.fb_init[i])
+                put(f"sr{i}.feedback_init", self.fb_init[i])
+        with open(path, "w") as f:
+            f.write("\n".join(out) + "\n")
 
     def keystream(self, window, shift, init, nout):
         """window[i] = bits at positions shift..shift+size-1 of SR i; returns the output bits"""
@@ -418,9 +417,8 @@ def worker(a, w, results):
         ctx = {"cmds": [], "timeout": a.timeout, "cms": a.cms, "stem": stem, "nquery": 0, "wasm": a.wasm}
         try:
             ncnf += run_one(a.binary, rnd, stem, ctx, a.bosphorus)
-            shutil.rmtree(stem + ".cipher", ignore_errors=True)
             shutil.rmtree(stem + ".wasm", ignore_errors=True)
-            for f in glob.glob(glob.escape(stem) + "-*") + [stem + ".txt"]:
+            for f in glob.glob(glob.escape(stem) + "-*") + [stem + ".txt", stem + ".cipher"]:
                 os.unlink(f)
         except Exception as e:
             nfail += 1

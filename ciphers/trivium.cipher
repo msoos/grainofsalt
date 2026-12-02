@@ -1,0 +1,41 @@
+# Trivium
+# harder instances: --outputs 200 --base-shift 80,80,80 --probBits 155
+label = Trivium
+sr_size = 93, 84, 111
+filters = 0
+init_clock = 0
+linearizable_sr_during_init =
+linearizable_sr_during_norm =
+tweakable =
+one_out =
+zero_out =
+
+[defaults]
+outputs = 200
+karnaugh = 0
+
+[output]
+sr0-0
+sr0-27
+sr1-15
+sr1-0
+sr2-45
+sr2-0
+
+[sr0.feedback]
+sr2-45
+sr2-0
+sr2-2 sr2-1
+sr0-24
+
+[sr1.feedback]
+sr0-0
+sr0-27
+sr0-2 sr0-1
+sr1-6
+
+[sr2.feedback]
+sr1-15
+sr1-0
+sr1-2 sr1-1
+sr2-24

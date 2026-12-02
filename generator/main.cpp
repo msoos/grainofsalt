@@ -83,9 +83,9 @@ int main(int argc, char *argv[])
     int permutate_vars = 0, permutate_clauses = 0, nopropagate = 0;
     const string cnfdir_help = "Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'";
 
-    add_arg("--crypto", crypto, "cryptographic function to simulate: the name of a cipher description directory in the current directory, or a path to one");
-    add_arg("--outputs", outputs, "set number of output bits produced");
-    add_arg("--karnaugh", karnaugh, "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is 0, i.e. by default karnaugh is not used");
+    add_arg("--crypto", crypto, "the cipher to simulate: a .cipher description file");
+    add_arg("--outputs", outputs, "set number of output bits produced. Default is the cipher file's [defaults] outputs");
+    add_arg("--karnaugh", karnaugh, "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is the cipher file's [defaults] karnaugh, or 0, i.e. karnaugh is not used");
     add_arg("--xorcut", xorcut, "set maximum length after which the XOR is cut into at least 2 pieces. Default is 7");
     myflag("--noextmonomials", noextmonomials, "if set, extended monomials will not be used");
     add_arg("--init", init_opt, "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated");
@@ -118,7 +118,7 @@ int main(int argc, char *argv[])
     }
     if (program.is_used("--help")) {
         cout << "Generates CNF/ANF problems from stream ciphers" << endl << endl
-             << "grainofsalt --crypto CIPHER --outputs N [options]" << endl << endl
+             << "grainofsalt --crypto FILE.cipher [options]" << endl << endl
              << program << endl;
         return 0;
     }
@@ -128,15 +128,28 @@ int main(int argc, char *argv[])
     bool speed_test = true;
 
     try {
-        if (program.is_used("--outputs")) {
-            cpd.outputs = outputs;
-            cout << "Number of outputs set to " << cpd.outputs << endl;
-        } else {
-            cout << "Number of outputs was not set. You must set it with --outputs NUM. Exiting\n";
+        if (!program.is_used("--crypto")) {
+            cout << "Option --crypto FILE must be set!" << endl;
             return 1;
         }
+        cout << "Loading cipher from '" << crypto << "'" << endl;
+        cpd.load(crypto);
 
-        cpd.max_karnaugh_table = karnaugh;
+        if (program.is_used("--outputs")) {
+            cpd.outputs = outputs;
+        } else if (cpd.file.default_outputs) {
+            cpd.outputs = *cpd.file.default_outputs;
+        } else {
+            cout << "Number of outputs was not set, and the cipher file has no default. Set it with --outputs NUM. Exiting" << endl;
+            return 1;
+        }
+        if (cpd.outputs == 0) {
+            cout << "Number of outputs must be positive" << endl;
+            return 1;
+        }
+        cout << "Number of outputs set to " << cpd.outputs << endl;
+
+        cpd.max_karnaugh_table = program.is_used("--karnaugh") ? karnaugh : cpd.file.default_karnaugh.value_or(0);
         cout << "Cut-off for karnaugh-table optimisation: " << cpd.max_karnaugh_table << endl;
 
         cpd.noExtendedMonomial = noextmonomials;
@@ -145,13 +158,7 @@ int main(int argc, char *argv[])
         cpd.xor_cut_len = xorcut;
         cout << "xor-cut set at:" << cpd.xor_cut_len << endl;
 
-        if (program.is_used("--crypto")) {
-            cpd.set_name(crypto);
-            cout << "Loading crypto functions from directory '" << crypto << "'" << endl;
-        } else {
-            cout << "Option --crypto=NAME must be set!" << endl;
-            return 1;
-        }
+        cpd.reserve_vars();
 
         if (program.is_used("--init")) {
             if (init_opt == "yes") {

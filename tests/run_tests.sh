@@ -9,9 +9,9 @@ trap 'rm -rf "$out"' EXIT
 
 # each CNF must be SAT under the true state from its .output, UNSAT with one state bit flipped
 failed=0
-while read -r cipher args; do
-    echo "== $cipher $args"
-    "$bin" --crypto "$root/build/$cipher" $args --num 3 --probBits 0 --outname "$out/$cipher" > "$out/$cipher.log"
+for cipher in grain trivium bivium crypto1 hitag2; do
+    echo "== $cipher"
+    "$bin" --crypto "$root/ciphers/$cipher.cipher" --num 3 --probBits 0 --outname "$out/$cipher" > "$out/$cipher.log"
     for cnf in "$out/$cipher"-*.cnf; do
         awk '{print ($2 == "true") ? $1 : -$1}' "${cnf%.cnf}.output" > "$out/assump"
         awk 'NR == 1 {print -$1; next} {print}' "$out/assump" > "$out/flipped"
@@ -24,11 +24,5 @@ while read -r cipher args; do
             failed=1
         fi
     done
-done <<EOF
-grain   --outputs 160
-trivium --outputs 200
-bivium  --outputs 177
-crypto1 --outputs 56 --karnaugh 8
-hitag2  --outputs 56
-EOF
+done
 exit $failed

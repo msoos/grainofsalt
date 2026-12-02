@@ -24,14 +24,12 @@
 #include <vector>
 #include <stack>
 #include <string>
-#include <boost/spirit/home/classic/core.hpp>
-#include <boost/spirit/home/classic/actor.hpp>
 #include <filesystem>
 
 #include "MersenneTwister.h"
 #include "variables.h"
+#include "cipherfile.h"
 
-using namespace boost::spirit::classic;
 namespace fs = std::filesystem;
 using std::stack;
 using std::vector;
@@ -50,14 +48,14 @@ class CipherDesc
 public:
     CipherDesc();
 
-    void set_name(const string& _ciphername); ///<Sets the name of the cipher description file, and reads the file
+    void load(const string& path); ///<Reads the cipher description file
+    void reserve_vars(); ///<Call after load(), once outputs is set
     void set_shift(uint which_sr, uint to_what); ///<Set the shifting of the cipher's shift registers
-    fs::path get_cipher_path() const; ///<Returns the path of the cipher's description file
 
     //----------------------------------------
     //Cipher-related variables
     //----------------------------------------
-    string ciphername; ///<The name of the cipher - do NOT change
+    CipherFile file; ///<The cipher description as read - do NOT change
     uint sr_num; ///<The number of shift registers - do NOT change
     uint filter_num; ///<The number of filter functions - do NOT change
     uint init_clock; ///<The initialisation clock number - can be changed
@@ -112,16 +110,6 @@ public:
     const uint random_state_init(MTRand& mtrand2);  ///<Called to get a random state. The state will not be random if it has been fixed before using the set_fixed_state_init
 
 private:
-    ///Parse up a vector in the config file
-    static parse_info<const char*> parse_vec(const string& str, const char* what, vector<uint>& vec);
-    ///Parse up a list in the config file (list = 1,3,4...)
-    static parse_info<const char*> parse_list(const string& str, const char* what, vector<vector<uint> >& vec);
-    ///Parse up a value in the config file
-    static parse_info<const char*> parse_whatever(const string& str, char const* what, uint& equal);
-
-    void check_within_limits(const vector<vector<uint> >& to_check, const string name) const;
-    static void check_dont_clash(const vector<vector<uint> >& check1, const vector<vector<uint> >& check2);
-
     //----------------------------------------
     //Thread-static vars
     //----------------------------------------

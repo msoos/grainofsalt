@@ -474,7 +474,7 @@ void GrainOfSalt::print_outputs_and_states(const map<DataElement, bool>& given_d
 string GrainOfSalt::cnf_filename(const map<DataElement, bool>& given_data) const
 {
     stringstream name;
-    name << fs::path(cpd.ciphername).filename().string() << "-" << help_bits.size() << "-" << cpd.outputs << "-";
+    name << cpd.file.name << "-" << help_bits.size() << "-" << cpd.outputs << "-";
     for (uint i = 0; i < cpd.sr_num; i++) {
         name << cpd.sr_shift[i];
         if (i != cpd.sr_num-1) name << "s";

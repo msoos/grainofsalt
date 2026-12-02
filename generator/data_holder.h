@@ -60,14 +60,6 @@ public:
 
     vector<FunctionData> filter_data; ///<Filters' (i.e. f-s') functions are stored here
 
-    /**
-    @brief Reads in a function file
-    @param[in] filename file's name to read
-    @param[out] processed parsed function is put here
-    */
-    void read_file_multiline(const char* filename, FunctionData& processed) const;
-    fs::path get_functions_dir() const; ///<Return the directory where the functions' definitions are located
-
 private:
     /**
     @brief Calculates how to reverse-clock the function. This is used for shifting

@@ -1,0 +1,121 @@
+# Grain v1
+# harder instances: --outputs 160 --init no --base-shift 50,15 --probBits 70
+label = Grain v1
+sr_size = 80, 80
+filters = 1
+init_clock = 160
+linearizable_sr_during_init =
+linearizable_sr_during_norm = 1
+tweakable = sr1-0...63
+one_out = sr1-64...79
+zero_out =
+
+[defaults]
+outputs = 160
+karnaugh = 0
+
+[output]
+sr0-1
+sr0-2
+sr0-4
+sr0-10
+sr0-31
+sr0-43
+sr0-56
+sr1-25
+sr0-63
+sr1-3 sr1-64
+sr1-46 sr1-64
+sr1-64 sr0-63
+sr1-3 sr1-25 sr1-46
+sr1-3 sr1-46 sr1-64
+sr1-3 sr1-46 sr0-63
+sr1-25 sr1-46 sr0-63
+sr1-46 sr1-64 sr0-63
+
+[f0]
+sr0-1
+sr0-2
+sr0-4
+sr0-10
+sr0-31
+sr0-43
+sr0-56
+sr1-25
+sr0-63
+sr1-3 sr1-64
+sr1-46 sr1-64
+sr1-64 sr0-63
+sr1-3 sr1-25 sr1-46
+sr1-3 sr1-46 sr1-64
+sr1-3 sr1-46 sr0-63
+sr1-25 sr1-46 sr0-63
+sr1-46 sr1-64 sr0-63
+
+[sr0.feedback]
+sr1-0
+sr0-62
+sr0-60
+sr0-52
+sr0-45
+sr0-37
+sr0-33
+sr0-28
+sr0-21
+sr0-14
+sr0-9
+sr0-0
+sr0-63 sr0-60
+sr0-37 sr0-33
+sr0-15 sr0-9
+sr0-60 sr0-52 sr0-45
+sr0-33 sr0-28 sr0-21
+sr0-63 sr0-45 sr0-28 sr0-9
+sr0-60 sr0-52 sr0-37 sr0-33
+sr0-63 sr0-60 sr0-21 sr0-15
+sr0-63 sr0-60 sr0-52 sr0-45 sr0-37
+sr0-33 sr0-28 sr0-21 sr0-15 sr0-9
+sr0-52 sr0-45 sr0-37 sr0-33 sr0-28 sr0-21
+
+[sr0.feedback_init]
+sr1-0
+sr0-62
+sr0-60
+sr0-52
+sr0-45
+sr0-37
+sr0-33
+sr0-28
+sr0-21
+sr0-14
+sr0-9
+sr0-0
+sr0-63 sr0-60
+sr0-37 sr0-33
+sr0-15 sr0-9
+sr0-60 sr0-52 sr0-45
+sr0-33 sr0-28 sr0-21
+sr0-63 sr0-45 sr0-28 sr0-9
+sr0-60 sr0-52 sr0-37 sr0-33
+sr0-63 sr0-60 sr0-21 sr0-15
+sr0-63 sr0-60 sr0-52 sr0-45 sr0-37
+sr0-33 sr0-28 sr0-21 sr0-15 sr0-9
+sr0-52 sr0-45 sr0-37 sr0-33 sr0-28 sr0-21
+f0
+
+[sr1.feedback]
+sr1-62
+sr1-51
+sr1-38
+sr1-23
+sr1-13
+sr1-0
+
+[sr1.feedback_init]
+sr1-62
+sr1-51
+sr1-38
+sr1-23
+sr1-13
+sr1-0
+f0
