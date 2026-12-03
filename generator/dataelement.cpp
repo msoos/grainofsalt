@@ -20,7 +20,7 @@
 
 #include "dataelement.h"
 #include "assert.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 #include <sstream>
 
@@ -35,7 +35,7 @@ DataElement::DataElement(const element_type _type, const uint _which_of_type, co
 {
     switch (type) {
     case output_type:
-        assert(which_of_type == std::numeric_limits<unsigned int>::max() || which_of_type < cpd.no_ciphers);
+        assert(which_of_type == std::numeric_limits<unsigned int>::max() || which_of_type < conf.no_ciphers);
         break;
     case sr_type:
         assert(which_of_type == std::numeric_limits<unsigned int>::max() || which_of_type < cpd.sr_num);

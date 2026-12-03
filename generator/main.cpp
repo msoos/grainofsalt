@@ -31,7 +31,7 @@
 #include "string.h"
 #include "defines.h"
 #include <gmp.h>
-#include "cipherdesc.h"
+#include "runconfig.h"
 #include "equationstosat.h"
 #include "time.h"
 #include "solverattrib.h"
@@ -81,7 +81,7 @@ int main(int argc, char *argv[])
     uint karnaugh = 0, xorcut = 7, prob_bits = 0, seed = 0;
     int noextmonomials = 0, xorclauses = 0, debug = 0, stats = 0, verbose = 0, linearize = 0;
     int permutate_vars = 0, permutate_clauses = 0, nopropagate = 0;
-    const string cnfdir_help = "Put generated CNF files into this directory. By default, it is '" + cpd.cnfDir + "'";
+    const string cnfdir_help = "Put generated CNF files into this directory. By default, it is '" + conf.cnfDir + "'";
 
     add_arg("--crypto", crypto, "the cipher to simulate: a .cipher description file");
     add_arg("--outputs", outputs, "set number of output bits produced. Default is the cipher file's [defaults] outputs");
@@ -97,7 +97,7 @@ int main(int argc, char *argv[])
     add_arg("--num", num, "The number of problem instances to generate. Default is 1");
     myflag("--stats", stats, "Print statistics to directory 'stats'");
     myflag("--verbose", verbose, "Print verbose messages. E.g. functions used, bits set, etc.");
-    add_arg("--cnfDir", cpd.cnfDir, cnfdir_help.c_str());
+    add_arg("--cnfDir", conf.cnfDir, cnfdir_help.c_str());
     add_arg("--outname", outname, "Write the files of instance n to OUTNAME-n.cnf, OUTNAME-n.output etc. instead of names made from the parameters");
     add_arg("--format", format, "cnf, anf or both. 'anf' writes Bosphorus-format ANF (X.anf), with the state in X.anf.output. Default is cnf");
     myflag("--linearize", linearize, "If set, linearizeable shift registers will be linearized, i.e. its feedback function will be calculated from the same set of reference state bits. Default is not to do this.");
@@ -106,8 +106,8 @@ int main(int argc, char *argv[])
     myflag("--nopropagate", nopropagate, "If set, facts will not be propagated at the ANF level. Expect slower solving.");
 
     for (int i = 0; i < argc; i++) {
-        cpd.commandlineParams += string(argv[i]);
-        if (i+1 != argc) cpd.commandlineParams += " ";
+        conf.commandlineParams += string(argv[i]);
+        if (i+1 != argc) conf.commandlineParams += " ";
     }
 
     try {
@@ -133,48 +133,49 @@ int main(int argc, char *argv[])
             return 1;
         }
         cout << "Loading cipher from '" << crypto << "'" << endl;
-        cpd.load(crypto);
+        load_cipher(crypto);
+        conf.init_clock = cpd.init_clock;
 
         if (program.is_used("--outputs")) {
-            cpd.outputs = outputs;
+            conf.outputs = outputs;
         } else if (cpd.file.default_outputs) {
-            cpd.outputs = *cpd.file.default_outputs;
+            conf.outputs = *cpd.file.default_outputs;
         } else {
             cout << "Number of outputs was not set, and the cipher file has no default. Set it with --outputs NUM. Exiting" << endl;
             return 1;
         }
-        if (cpd.outputs == 0) {
+        if (conf.outputs == 0) {
             cout << "Number of outputs must be positive" << endl;
             return 1;
         }
-        cout << "Number of outputs set to " << cpd.outputs << endl;
+        cout << "Number of outputs set to " << conf.outputs << endl;
 
-        cpd.max_karnaugh_table = program.is_used("--karnaugh") ? karnaugh : cpd.file.default_karnaugh.value_or(0);
-        if (cpd.max_karnaugh_table > 16) {
-            cout << "Karnaugh limit " << cpd.max_karnaugh_table << " is too large: at most 16 (its table has 2^N rows)" << endl;
+        conf.max_karnaugh_table = program.is_used("--karnaugh") ? karnaugh : cpd.file.default_karnaugh.value_or(0);
+        if (conf.max_karnaugh_table > 16) {
+            cout << "Karnaugh limit " << conf.max_karnaugh_table << " is too large: at most 16 (its table has 2^N rows)" << endl;
             return 1;
         }
-        cout << "Cut-off for karnaugh-table optimisation: " << cpd.max_karnaugh_table << endl;
+        cout << "Cut-off for karnaugh-table optimisation: " << conf.max_karnaugh_table << endl;
 
-        cpd.noExtendedMonomial = noextmonomials;
+        conf.noExtendedMonomial = noextmonomials;
         cout << (noextmonomials ? "Extended monomials not used" : "Extended monomials used") << endl;
 
         if (xorcut < 3 || xorcut > 16) {
             cout << "--xorcut must be between 3 and 16 (a cut XOR of N variables needs 2^(N-1) clauses)" << endl;
             return 1;
         }
-        cpd.xor_cut_len = xorcut;
-        cout << "xor-cut set at:" << cpd.xor_cut_len << endl;
+        conf.xor_cut_len = xorcut;
+        cout << "xor-cut set at:" << conf.xor_cut_len << endl;
 
-        cpd.reserve_vars();
+        conf.reserve_vars();
 
         if (!program.is_used("--init") && cpd.file.default_init)
             init_opt = *cpd.file.default_init ? "yes" : "no";
         if (!init_opt.empty()) {
             if (init_opt == "yes") {
-                cout << "Initialisation clock set to " << cpd.init_clock  << ", the default given in the crypto function's description" << endl;
+                cout << "Initialisation clock set to " << conf.init_clock  << ", the default given in the crypto function's description" << endl;
             } else if (init_opt == "no") {
-                cpd.init_clock = 0;
+                conf.init_clock = 0;
                 cout << "Initialisation disabled. The full state is the unknown" << endl;
             } else {
                 cout << "Wrong option at --init=yes/no" << endl;
@@ -201,7 +202,7 @@ int main(int argc, char *argv[])
             try {
                 for (uint i = 0; i < cpd.sr_num; i++) {
                     cout << "Setting base shift of sr" << i << " to " << base_shifts[i] << endl;
-                    cpd.set_shift(i, base_shifts[i]);
+                    conf.set_shift(i, base_shifts[i]);
                 }
             } catch(string s) {
                 cout << "Error:" << s << endl;
@@ -211,11 +212,11 @@ int main(int argc, char *argv[])
             cout << "No base shifting is used -- all of them are 0 base-shifted" << endl;
         }
 
-        cpd.linearizeLinearizeable = linearize;
+        conf.linearizeLinearizeable = linearize;
         std::cout << (linearize ? "Linearizing" : "Not linearizing") << " linearizeable feedback functions" << endl;
 
         if (stats) {
-            cpd.print_stats = true;
+            conf.print_stats = true;
             cout << "Statistics will be printed to the 'stats' directory." << endl
             << "-> Only one problem's stats can be printed, so you should set 'num' to 1" << endl
             << "-> Otherwise, only the last problem's stats will be printed" << endl;
@@ -224,12 +225,12 @@ int main(int argc, char *argv[])
         }
 
         if (permutate_vars) {
-            cpd.permutateVars = true;
+            conf.permutateVars = true;
             cout << "Variables will be permutated in the outputted CNF" << endl;
         }
 
         if (permutate_clauses) {
-            cpd.permutateClauses = true;
+            conf.permutateClauses = true;
             cout << "Clauses will be permutated in the outputted CNF" << endl;
         }
 
@@ -246,24 +247,24 @@ int main(int argc, char *argv[])
             cout << "Outputting normal CNF, without XOR-clause addition of CryptoMiniSat" << endl;
         }
 
-        cpd.mtrand.seed((long unsigned)seed);
+        conf.mtrand.seed((long unsigned)seed);
         cout << "Seed is " << seed << endl;
 
         if (program.is_used("--cnfDir")) {
-            cout << "Putting generated files into " << cpd.cnfDir << endl;
+            cout << "Putting generated files into " << conf.cnfDir << endl;
         } else {
-            cout << "Explicit directory name not given for CNF files. Using default " << cpd.cnfDir << endl;
+            cout << "Explicit directory name not given for CNF files. Using default " << conf.cnfDir << endl;
         }
 
-        cpd.outName = outname;
+        conf.outName = outname;
 
         if (program.is_used("--format")) {
             if (format != "cnf" && format != "anf" && format != "both") {
                 cout << "Option --format must be cnf, anf or both" << endl;
                 return 1;
             }
-            cpd.writeCNF = (format != "anf");
-            cpd.writeANF = (format != "cnf");
+            conf.writeCNF = (format != "anf");
+            conf.writeANF = (format != "cnf");
         }
 
         if (debug) {
@@ -273,14 +274,14 @@ int main(int argc, char *argv[])
             cout << "Giving randomly set help bits: unless the number of given help bits is very low, expect the generated problem(s) to be UNSAT" << endl;
         }
 
-        cpd.verbose = verbose;
-        std::cout << "Verbosity set to " << std::boolalpha << cpd.verbose << endl;
+        conf.verbose = verbose;
+        std::cout << "Verbosity set to " << std::boolalpha << conf.verbose << endl;
 
         howmany = num;
         cout << "Generating " << howmany << " problem instances" << endl;
 
         if (nopropagate) {
-            cpd.propagateFacts = false;
+            conf.propagateFacts = false;
             std::cout << "Facts will NOT be propagated at the ANF level. This should lead to slower solving." << std::endl;
         }
 
@@ -292,7 +293,7 @@ int main(int argc, char *argv[])
         return 1;
     }
     
-    //cpd.set_fixed_state_init(556); // select distinct clause from learnts, run_set where run_set.ID = learnts.run_set_id and output = "e282674b82af4e" order by length(clause) limit 20;
+    //conf.set_fixed_state_init(556); // select distinct clause from learnts, run_set where run_set.ID = learnts.run_set_id and output = "e282674b82af4e" order by length(clause) limit 20;
 
     try {
         ExtendedMonomial::init_temps();
@@ -305,7 +306,7 @@ int main(int argc, char *argv[])
         } else {
             grain.debug(howmany);
         }
-        std::cout << "Outputted " << howmany << " problem(s) to " << (cpd.outName.empty() ? cpd.cnfDir : cpd.outName + "-*") << endl;
+        std::cout << "Outputted " << howmany << " problem(s) to " << (conf.outName.empty() ? conf.cnfDir : conf.outName + "-*") << endl;
     } catch (string s) {
         cout << "Error:" << s << endl;
         return 1;

@@ -22,107 +22,30 @@
 
 #include <sys/types.h>
 #include <vector>
-#include <stack>
 #include <string>
-#include <filesystem>
 
-#include "MersenneTwister.h"
-#include "variables.h"
 #include "cipherfile.h"
 
-namespace fs = std::filesystem;
-using std::stack;
 using std::vector;
 using std::string;
 
-class Monomial;
-class MonoStack;
-
-/**
-@brief Parses up and stores the description and options of the cipher
-
-It stores a lot of configuration data. An instance of this class, "cpd" is known by virtually everyone, This way, preferences can be set in advance, and then used throughout.
-*/
-class CipherDesc
+/// The cipher as described by its .cipher file. Read-only after load_cipher(); run settings are in RunConfig.
+struct CipherDesc
 {
-public:
-    CipherDesc();
+    CipherFile file;
+    uint sr_num = 0;
+    uint filter_num = 0;
+    uint init_clock = 0; ///<The cipher's; the run's (0 with --init no) is conf.init_clock
 
-    void load(const string& path); ///<Reads the cipher description file
-    void reserve_vars(); ///<Call after load(), once outputs is set
-    void set_shift(uint which_sr, uint to_what); ///<Set the shifting of the cipher's shift registers
-
-    //----------------------------------------
-    //Cipher-related variables
-    //----------------------------------------
-    CipherFile file; ///<The cipher description as read - do NOT change
-    uint sr_num; ///<The number of shift registers - do NOT change
-    uint filter_num; ///<The number of filter functions - do NOT change
-    uint init_clock; ///<The initialisation clock number - can be changed
-    uint outputs; ///<The number of outputs needed  - can be changed
-    uint no_ciphers; ///<The number of ciphers (i.e. stuff that produces outputs)
-
-    vector<uint> sr_size; ///<Size of earch shift register - do NOT change
-    vector<vector<uint> > zero_out; ///<Which shift registers' which variables to zero out (only active if init_clock > 0) - do NOT change
-    vector<vector<uint> > one_out; ///<Which shift registers' which variables to "1" out (only active if init_clock > 0) - do NOT change
-    vector<vector<uint> > tweakable; ///<Which shift registers' which variables are tweakable (i.e. IV) (only active if init_clock > 0) - do NOT change
-    vector<uint> sr_shift; ///<The shifting of the shift registers  - do NOT change
-    vector<uint> linearizable_sr_during_init; ///<Which shift registers are linearizeable during initialisation? - do NOT change
-    vector<uint> linearizable_sr_during_norm; ///<Which shift registers are linearizeable during normal running of the cipher? - do NOT change
-    bool mixed_shifts; ///<Have the shifting been "mixed"? - do NOT change
-
-    //----------------------------------------
-    //User-controllable variables
-    //----------------------------------------
-    bool verbose; ///<Should the program be verbose?
-    uint max_karnaugh_table; ///<The maximum size (i.e. max num of variables) in the Karnaugh table
-    bool use_xor_clauses; ///<Should we use xor-clauses? If not, then cutting will be done
-    uint xor_cut_len; ///<If not using xor-clauses what should be the cutting lenght? (default to 7)
-    bool print_stats; ///<Should statistics be printed?
-    string cnfDir; ///<The directory where the generated CNFs are put into
-    string outName; ///<If set, output files are outName-<n>.cnf etc.
-    bool writeCNF;
-    bool writeANF;
-    bool permutateClauses; ///<If set, clauses will be permutated in the outputted CNF
-    bool permutateVars;///<If set, variables will be permutated in the outputted CNF
-    string commandlineParams; ///<Command line parameters given
-    bool noExtendedMonomial; ///<Extended monomials used?
-    bool linearizeLinearizeable; ///<Should we linearize linearizeable shift registers?
-    bool propagateFacts; ///<If set, facts will be propagated at the ANF level
-
-    //----------------------------------------
-    //Global variables
-    //----------------------------------------
-    MTRand mtrand; ///<Random should be drawn from here
-    Variables vars; ///<The variable ranges allocated are stored here
-
-    //----------------------------------------
-    //Functions for getting/returning thread-static vars
-    //----------------------------------------
-    MonoStack* get_free_monoStack();
-    void return_monoStack(MonoStack* monoStack);
-
-    //----------------------------------------
-    //satate-fixing functions
-    //----------------------------------------
-    void set_fixed_state_init(const uint state); ///<Set a fixed "random" state. This ensures that the same problem will be generated the next time, if the same "random" state is set
-    const uint get_fixed_state() const; ///<The fixed random state stored is accessible with this function. If a state has not been fixed, this will return an error.
-    const uint random_state_init(MTRand& mtrand2);  ///<Called to get a random state. The state will not be random if it has been fixed before using the set_fixed_state_init
-
-private:
-    //----------------------------------------
-    //Thread-static vars
-    //----------------------------------------
-    stack<MonoStack*> monoStackStack;
-    //boost::mutex monoStackStack_mutex, mixedMonosStack_mutex;
-
-    //----------------------------------------
-    //Fixed "random" state. This way, the output and state can be fixed -- needed for learning clauses about the same problem
-    //----------------------------------------
-    bool fixed_state_init; ///<Has the state been fixed?
-    uint fixed_state_init_state; ///<If the state has been fixed, then to what value?
+    vector<uint> sr_size;
+    vector<vector<uint> > zero_out; ///<Per SR, only active if init_clock > 0
+    vector<vector<uint> > one_out; ///<Per SR, only active if init_clock > 0
+    vector<vector<uint> > tweakable; ///<Per SR, i.e. the IV, only active if init_clock > 0
+    vector<uint> linearizable_sr_during_init;
+    vector<uint> linearizable_sr_during_norm;
 };
 
-extern CipherDesc cpd; ///<an instance of the CipherDesc should be available from every class
+extern const CipherDesc& cpd;
+void load_cipher(const string& path);
 
 #endif

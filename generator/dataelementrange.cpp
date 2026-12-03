@@ -22,7 +22,7 @@
 
 #include "limits.h"
 #include "assert.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 DataElementRange::DataElementRange(const element_type _type, const uint _which_of_type, const uint _var_from, const uint _var_to) :
         type(_type)

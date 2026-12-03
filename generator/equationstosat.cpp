@@ -26,7 +26,7 @@
 #include "equationstosat.h"
 #include "defines.h"
 #include "timer.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 using boost::lexical_cast;
 using std::cout;
@@ -90,11 +90,11 @@ EquationsToSat::EquationsToSat(const list<Equation>& _equations, SolverAttrib& _
         , equations(_equations)
         , solverAttrib(_solverAttrib)
         , clause_group(1)
-        , karn_size((0x1UL) << cpd.max_karnaugh_table)
+        , karn_size((0x1UL) << conf.max_karnaugh_table)
 {
     input = new int*[karn_size];
     for (uint i = 0; i < karn_size; i++)
-        input[i] = new int[cpd.max_karnaugh_table];
+        input[i] = new int[conf.max_karnaugh_table];
 
     output = new int*[karn_size];
     for (uint i = 0; i < karn_size; i++)
@@ -125,7 +125,7 @@ uint EquationsToSat::insert_equality_clauses(const ExtendedMonomial& m, const st
     m.pushVarsInto(vars);
 
     
-    uint extmono_var = cpd.vars.add_extmono(m);
+    uint extmono_var = conf.vars.add_extmono(m);
     for (const auto& var : vars) {
         vector<Lit> lits;
         lits.push_back(Lit(extmono_var, true));
@@ -155,10 +155,10 @@ void EquationsToSat::add_as_xor(const LeftHandSide& lhs, const Polynomial& p, co
             pair<uint, bool> var = m.getSingleVar();
             newlit = Lit(var.first, var.second);
         } else {
-            if (!cpd.vars.extmono_exists(m)) {
+            if (!conf.vars.extmono_exists(m)) {
                 newlit = Lit(insert_equality_clauses(m, desc), false);
             } else
-                newlit = Lit(cpd.vars.get_extmono_var(m), false);
+                newlit = Lit(conf.vars.get_extmono_var(m), false);
         }
 
         lits.push_back(newlit);
@@ -188,7 +188,7 @@ void EquationsToSat::convert_to_karnaugh(const Polynomial& p)
     no_lines[0] = 0;
     no_lines[1] = 0;
     no_lines[2] = 0;
-    if (cpd.max_karnaugh_table < karnaugh_table_vars.size()) {
+    if (conf.max_karnaugh_table < karnaugh_table_vars.size()) {
         stringstream ss;
         ss << "poly: " << p << " (vars in poly:";
         copy(karnaugh_table_vars.begin(), karnaugh_table_vars.end(),
@@ -251,7 +251,7 @@ void EquationsToSat::add_karnaugh_table(const LeftHandSide& lhs, const string& d
 void EquationsToSat::convert()
 {
     double   cpu_time = cpuTime();
-    if (cpd.verbose) cout << "Converting to SAT..." << std::flush;
+    if (conf.verbose) cout << "Converting to SAT..." << std::flush;
 
     for (list<Equation>::const_iterator it = equations.begin(); it != equations.end(); it++) if (!it->tautology()) {
 #ifdef DEBUG
@@ -268,7 +268,7 @@ void EquationsToSat::convert()
         LeftHandSide lhs(type, vb);
 
         uint num_vars = it->right.get_num_vars();
-        if (num_vars <= cpd.max_karnaugh_table && !it->right.simpleXOR()) {
+        if (num_vars <= conf.max_karnaugh_table && !it->right.simpleXOR()) {
             convert_to_karnaugh(it->right);
             minimise_karnaugh(karnaugh_table_vars.size(), 1, input, output, no_lines, false);
 #ifdef DEBUG
@@ -280,7 +280,7 @@ void EquationsToSat::convert()
         }
     }
     
-    if (cpd.verbose) {
+    if (conf.verbose) {
         cout << "Done (simplified monos: " << simplified_out_monos << ", time:" <<  cpuTime() - cpu_time << "s)" << endl;
     }
 }
@@ -312,7 +312,7 @@ void EquationsToSat::simplify(list<ExtendedMonomial>& ret, const list<Monomial>&
     for (const auto& m : data)
     ret.push_back(m);
     
-    if (cpd.noExtendedMonomial) return;
+    if (conf.noExtendedMonomial) return;
 
     for (list<ExtendedMonomial>::iterator it = ret.begin(); it != ret.end();) {
         list<ExtendedMonomial>::iterator tmp = find_one_larger_containing_this(it, ret);

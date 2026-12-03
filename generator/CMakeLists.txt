@@ -5,6 +5,7 @@ link_directories(${grainofsalt_BINARY_DIR}/espresso)
 add_executable(grainofsalt
 	cipher.cpp
 	cipherdesc.cpp
+	runconfig.cpp
 	cipherfile.cpp
 	data_holder.cpp
 	dataelement.cpp

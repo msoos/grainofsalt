@@ -22,7 +22,7 @@
 
 #include "cipher.h"
 #include "defines.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 #include "debug.h"
 
 using std::cout;
@@ -64,14 +64,14 @@ bool Cipher::calc_func(const uint time, const vector<vector<bool> >& sr_state, c
 vector<vector<bool> > Cipher::calculate_filters_and_states(vector<vector<bool> >& sr_state, const FuncDataHolder& dataHolder) {
     vector<vector<bool> > filter_state(cpd.filter_num);
 
-    if (cpd.verbose) for (uint i = 0; i < cpd.sr_num; i++) {
+    if (conf.verbose) for (uint i = 0; i < cpd.sr_num; i++) {
         std::cout << endl;
         cout << "Giving SR" << i  << " state: 0x" <<  Debug::hexify(sr_state[i]) << endl;
         cout << "in bit:" << Debug::printbits(sr_state[i]) << endl;
     }
     
 
-    for (uint time = 0; time < cpd.init_clock; time++) {
+    for (uint time = 0; time < conf.init_clock; time++) {
         assert(dataHolder.filter_data.size() == cpd.filter_num);
         for (uint i = 0; i < cpd.filter_num; i++) {
             assert(filter_state[i].size() == time);
@@ -87,7 +87,7 @@ vector<vector<bool> > Cipher::calculate_filters_and_states(vector<vector<bool> >
         }
     }
 
-    for (uint time = cpd.init_clock; time < cpd.init_clock + cpd.outputs; time++) {
+    for (uint time = conf.init_clock; time < conf.init_clock + conf.outputs; time++) {
         assert(dataHolder.filter_data.size() == cpd.filter_num);
         for (uint i = 0; i < cpd.filter_num; i++) {
             assert(filter_state[i].size() == time);
@@ -108,8 +108,8 @@ vector<vector<bool> > Cipher::calculate_filters_and_states(vector<vector<bool> >
 
 void Cipher::output_for_input(const uint cipher_no, const vector<vector<bool> >& sr_state, const vector<vector<bool> >& filter_state, const FuncDataHolder& dataHolder, map<DataElement, bool>& given_data)
 {
-    for (uint time = cpd.init_clock; time < cpd.init_clock + cpd.outputs; time++) {
+    for (uint time = conf.init_clock; time < conf.init_clock + conf.outputs; time++) {
         bool output = calc_func(time, sr_state, filter_state, dataHolder.output_data[cipher_no]);
-        given_data[DataElement(output_type, cipher_no, time - cpd.init_clock)] = output;
+        given_data[DataElement(output_type, cipher_no, time - conf.init_clock)] = output;
     }
 }

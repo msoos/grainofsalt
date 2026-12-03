@@ -23,7 +23,7 @@
 #include <sstream>
 
 #include "monomial.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 #include "mystack.h"
 
 using std::make_pair;
@@ -38,14 +38,14 @@ __thread MonoStack* Monomial::monoStack = NULL;
 
 void Monomial::init_temps()
 {
-    mpz_init2(tmp, cpd.vars.get_last_noninternal_var()+1);
-    monoStack = cpd.get_free_monoStack();
+    mpz_init2(tmp, conf.vars.get_last_noninternal_var()+1);
+    monoStack = conf.get_free_monoStack();
 }
 
 void Monomial::delete_temps()
 {
     mpz_clear(tmp);
-    cpd.return_monoStack(monoStack);
+    conf.return_monoStack(monoStack);
 }
 
 //------------------------------

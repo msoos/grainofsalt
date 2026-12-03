@@ -29,7 +29,7 @@
 #include "defines.h"
 #include "MersenneTwister.h"
 #include "timer.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 //#define DEBUG
 //#define DIRTY_LINEARIZE_HACK
@@ -72,7 +72,7 @@ bool EquationHolder::eliminate_trivial_equations(bool& changed_something)
 {
     uint num_replaced = 0;
     double cpu_time = cpuTime();
-    if (cpd.verbose) cout << "Eliminating trivial equations..." << flush;
+    if (conf.verbose) cout << "Eliminating trivial equations..." << flush;
     for (list<Equation>::iterator it = equations.begin(); it != equations.end();) {
         if (!it->equation_is_trivial_and_has_been_replaced && it->trivial_equation()) {
             it->equation_is_trivial_and_has_been_replaced = true;
@@ -91,7 +91,7 @@ bool EquationHolder::eliminate_trivial_equations(bool& changed_something)
         } else it++;
     }
 
-    if (cpd.verbose)
+    if (conf.verbose)
         cout << "Done (time: " << cpuTime() - cpu_time << "s)" << endl;
 
     return true;
@@ -101,7 +101,7 @@ void EquationHolder::eliminate_mono_equations(bool& changed_something)
 {
     uint num_replaced = 0;
     double cpu_time = cpuTime();
-    if (cpd.verbose) cout << "Eliminating mono equations..." << flush;
+    if (conf.verbose) cout << "Eliminating mono equations..." << flush;
     for (list<Equation>::iterator it = equations.begin(); it != equations.end();) {
         if (it->left.is_mono() && it->right.size() == 1) {
             if (it->left.get_mono().deg() == 1 && it->right.get_monos().begin()->deg()==1) {
@@ -121,20 +121,20 @@ void EquationHolder::eliminate_mono_equations(bool& changed_something)
         } else
             it ++;
     }
-    if (cpd.verbose)
+    if (conf.verbose)
         cout << "Done (replaced: " << num_replaced << " time: " << cpuTime() - cpu_time << "s)" << endl;
 }
 
 void EquationHolder::linearize_linearizable()
 {
     double cpu_time = cpuTime();
-    if (cpd.verbose) cout << "Linearizing linearizable SR(s): " << flush;
-    bool old_verbose = cpd.verbose;
-    cpd.verbose = false;
+    if (conf.verbose) cout << "Linearizing linearizable SR(s): " << flush;
+    bool old_verbose = conf.verbose;
+    conf.verbose = false;
     for (const auto& sr : cpd.linearizable_sr_during_init) {
         if (old_verbose) cout << "SR" << sr << "(init).." << flush;
 
-        DataElementRange range(sr_type, sr, 0, cpd.init_clock);
+        DataElementRange range(sr_type, sr, 0, conf.init_clock);
         eliminateBetween(range, range, false);
     }
 
@@ -144,36 +144,36 @@ void EquationHolder::linearize_linearizable()
         // Only the bits fed back in the normal phase, so that the (possibly nonlinear) initialisation
         // feedback is not substituted into them. Bit j is fed back at time j-sr_size going forwards,
         // and at time j going backwards (below the base shift).
-        const uint from = cpd.sr_shift[sr] > cpd.init_clock ? cpd.init_clock : cpd.sr_size[sr] + cpd.init_clock;
-        DataElementRange range(sr_type, sr, from, cpd.init_clock + cpd.sr_size[sr] + cpd.outputs);
+        const uint from = conf.sr_shift[sr] > conf.init_clock ? conf.init_clock : cpd.sr_size[sr] + conf.init_clock;
+        DataElementRange range(sr_type, sr, from, conf.init_clock + cpd.sr_size[sr] + conf.outputs);
         eliminateBetween(range, range, false);
     }
-    cpd.verbose = old_verbose;
+    conf.verbose = old_verbose;
 
-    if (cpd.verbose)
+    if (conf.verbose)
         cout << "Done (time: " << cpuTime() - cpu_time << "s)" << endl;
 }
 
 void EquationHolder::simplify_equations()
 {
     double   cpu_time = cpuTime();
-    if (cpd.verbose) cout << "Simplifying... " << flush;
+    if (conf.verbose) cout << "Simplifying... " << flush;
 
     /*for (uint filter = 0; filter < cpd.filter_num; filter++) {
-        DataElementRange range(filter_type, filter, 0, cpd.init_clock + cpd.outputs);
+        DataElementRange range(filter_type, filter, 0, conf.init_clock + conf.outputs);
         eliminateBetween(range, DataElementRange(any_type, std::numeric_limits<unsigned int>::max(), 0, std::numeric_limits<unsigned int>::max()), true);
     }*/
     
     
-    //eliminateBetween(filter_type, 1, any_type, std::numeric_limits<unsigned int>::max(), 0, cpd.init_clock + cpd.outputs);
-    //eliminateBetween(filter_type, 2, any_type, std::numeric_limits<unsigned int>::max(), 0, cpd.init_clock + cpd.outputs);
+    //eliminateBetween(filter_type, 1, any_type, std::numeric_limits<unsigned int>::max(), 0, conf.init_clock + conf.outputs);
+    //eliminateBetween(filter_type, 2, any_type, std::numeric_limits<unsigned int>::max(), 0, conf.init_clock + conf.outputs);
 
-    //eliminateBetween(init_sr_type, 0, , any_type, std::numeric_limits<unsigned int>::max(), 0, cpd.init_clock);
-    //eliminateBetween(init_sr_type, 1, any_type, std::numeric_limits<unsigned int>::max(), 0, cpd.init_clock);
-    //eliminateBetween(norm_sr_type, 0, any_type, std::numeric_limits<unsigned int>::max(), cpd.init_clock, cpd.init_clock +cpd.sr_size[0] + cpd.outputs);
-    //eliminateBetween(norm_sr_type, 1, any_type, std::numeric_limits<unsigned int>::max(), cpd.init_clock, cpd.init_clock +cpd.sr_size[1] + cpd.outputs);
+    //eliminateBetween(init_sr_type, 0, , any_type, std::numeric_limits<unsigned int>::max(), 0, conf.init_clock);
+    //eliminateBetween(init_sr_type, 1, any_type, std::numeric_limits<unsigned int>::max(), 0, conf.init_clock);
+    //eliminateBetween(norm_sr_type, 0, any_type, std::numeric_limits<unsigned int>::max(), conf.init_clock, conf.init_clock +cpd.sr_size[0] + conf.outputs);
+    //eliminateBetween(norm_sr_type, 1, any_type, std::numeric_limits<unsigned int>::max(), conf.init_clock, conf.init_clock +cpd.sr_size[1] + conf.outputs);
 
-    if (cpd.verbose) cout << "Done (time:" << cpuTime() - cpu_time  << "s)" << endl;
+    if (conf.verbose) cout << "Done (time:" << cpuTime() - cpu_time  << "s)" << endl;
 }
 
 void EquationHolder::eliminateBetween(const DataElementRange& type, const DataElementRange& eliminate_type, const bool delete_eq)
@@ -182,15 +182,15 @@ void EquationHolder::eliminateBetween(const DataElementRange& type, const DataEl
 
     print_stats(0);
 
-    if (cpd.verbose)
+    if (conf.verbose)
         cout << "Eliminating ALL between states " << type.var_from << " and " <<  type.var_to << endl;
     for (uint i = type.var_from ; i < type.var_to; i++) {
-        if (cpd.verbose)
+        if (conf.verbose)
             cout << i-type.var_from <<"/" << type.var_to-type.var_from << " - elim " << i << ":";
 
         list<Equation>::iterator it = findEquationByState(DataElement(type.type, type.which_of_type, i));
         if (it == equations.end()) {
-            if (cpd.verbose) cout << "None found" << endl;
+            if (conf.verbose) cout << "None found" << endl;
         } else {
             uint num_replaced = 0;
             eliminate(it, eliminate_type, num_replaced, delete_eq);
@@ -203,7 +203,7 @@ void EquationHolder::eliminateBetweenSmallestX(const DataElementRange& type, con
 {
     print_stats(0);
 
-    if (cpd.verbose)
+    if (conf.verbose)
         cout << "Eliminating " << howmany << " between " << type.var_from << " and " << type.var_to << endl;
     for (uint i = 0 ; i < howmany; i++) {
         pair<list<Equation>::iterator, unsigned long int> smallest(equations.begin(), ULONG_MAX);
@@ -217,12 +217,12 @@ void EquationHolder::eliminateBetweenSmallestX(const DataElementRange& type, con
             }
         }
         if (smallest.second == ULONG_MAX) {
-            if (cpd.verbose)
+            if (conf.verbose)
                 cout << "Could only remove " << i << ", there is simply no more!" << endl;
             return;
         }
 
-        if (cpd.verbose)
+        if (conf.verbose)
             cout << i <<"/"  << howmany << " - elim " << smallest.first->left.get_mono().getSingleVar() << ":";
         uint num_replaced = 0;
         eliminate(smallest.first, eliminate_type, num_replaced, delete_eq);
@@ -270,7 +270,7 @@ list<Equation>::iterator EquationHolder::eliminate(list<Equation>::iterator it, 
 
 void EquationHolder::remove_unneeded()
 {
-    if (cpd.verbose) cout << "Removing unneccessary equations.." << flush;
+    if (conf.verbose) cout << "Removing unneccessary equations.." << flush;
     mpz_t depend;
     mpz_init(depend);
     mpz_t tmp;
@@ -331,7 +331,7 @@ void EquationHolder::remove_unneeded()
         } else it++;
     mpz_clear(checked_depend);
 
-    if (cpd.verbose)
+    if (conf.verbose)
         cout << "found " << unneccesary << ", only removed " << removed << "(rest was trivial eq)"<< endl;
 }
 
@@ -419,7 +419,7 @@ void EquationHolder::print_equations() const
 
 void EquationHolder::print_stats(const uint num_replaced) const
 {
-    if (!cpd.verbose) return;
+    if (!conf.verbose) return;
 
     uint sum_monos = 0;
     uint sum_mono_deg = 0;
@@ -481,7 +481,7 @@ void EquationHolder::print_anf(const string& filename, const vector<uint>& state
         for (const auto& v : uvars) used.insert(v.first);
     }
     f << "c problem generated by Grain of Salt" << endl
-      << "c original command line: " << cpd.commandlineParams << endl
+      << "c original command line: " << conf.commandlineParams << endl
       << "c p show";
     for (const auto& v : state_vars)
         if (used.count(v)) f << " x(" << v << ")";

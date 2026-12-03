@@ -26,7 +26,7 @@
 #include "debug.h"
 #include "defines.h"
 #include "polynomial.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 using boost::lexical_cast;
 using std::make_pair;
@@ -43,7 +43,7 @@ void OutputMaker::create_poly_from_function(const uint time, Polynomial& final_p
         for (const auto& elem : elemlist) {
             assert(!(elem.type == filter_type && elem.index != 0));
             assert(elem.type != output_type);
-            mono *= make_pair(cpd.vars.get_array_var(elem.type, elem.which_of_type, elem.index + time), false);
+            mono *= make_pair(conf.vars.get_array_var(elem.type, elem.which_of_type, elem.index + time), false);
         }
         assert(mono.deg() > 0);
         final_poly ^= mono;
@@ -53,14 +53,14 @@ void OutputMaker::create_poly_from_function(const uint time, Polynomial& final_p
 
 void OutputMaker::generate(EquationHolder& eqHolder, const uint time, const DataElement& type)
 {
-    assert(time < cpd.init_clock + cpd.outputs);
+    assert(time < conf.init_clock + conf.outputs);
 
     const FunctionData* function;
     uint var, state;
     switch (type.type) {
     case output_type:
     case sr_type:
-        assert(time < cpd.init_clock + cpd.outputs);
+        assert(time < conf.init_clock + conf.outputs);
         break;
     case filter_type:
         break;
@@ -72,31 +72,31 @@ void OutputMaker::generate(EquationHolder& eqHolder, const uint time, const Data
     switch (type.type) {
     case filter_type: {
         function = &dataHolder.filter_data[type.which_of_type];
-        var = cpd.vars.get_array_var(filter_type, type.which_of_type, time);
+        var = conf.vars.get_array_var(filter_type, type.which_of_type, time);
         state = time;
         break;
     }
 
     case sr_type: {
-        if (time >= cpd.init_clock) { //standard
-            if (time < cpd.sr_shift[type.which_of_type]) {
+        if (time >= conf.init_clock) { //standard
+            if (time < conf.sr_shift[type.which_of_type]) {
                 function = &dataHolder.sr_feedback_data_reversed[type.which_of_type];
-                var = cpd.vars.get_array_var(sr_type, type.which_of_type, time);
+                var = conf.vars.get_array_var(sr_type, type.which_of_type, time);
                 state = time;
             } else {
                 function = &dataHolder.sr_feedback_data[type.which_of_type];
-                var = cpd.vars.get_array_var(sr_type, type.which_of_type, cpd.sr_size[type.which_of_type] + time);
+                var = conf.vars.get_array_var(sr_type, type.which_of_type, cpd.sr_size[type.which_of_type] + time);
                 state = cpd.sr_size[type.which_of_type] + time;
             }
             break;
         } else { //init
-            if (time < cpd.sr_shift[type.which_of_type]) {
+            if (time < conf.sr_shift[type.which_of_type]) {
                 function = &dataHolder.sr_feedback_data_reversed_init[type.which_of_type];
-                var = cpd.vars.get_array_var(sr_type, type.which_of_type, time);
+                var = conf.vars.get_array_var(sr_type, type.which_of_type, time);
                 state = time;
             } else {
                 function = &dataHolder.sr_feedback_data_init[type.which_of_type];
-                var = cpd.vars.get_array_var(sr_type, type.which_of_type, cpd.sr_size[type.which_of_type] + time);
+                var = conf.vars.get_array_var(sr_type, type.which_of_type, cpd.sr_size[type.which_of_type] + time);
                 state = cpd.sr_size[type.which_of_type] + time;
             }
             break;
@@ -104,12 +104,12 @@ void OutputMaker::generate(EquationHolder& eqHolder, const uint time, const Data
     }
 
     case output_type: {
-        assert(time >= cpd.init_clock);
-        assert(time < cpd.init_clock + cpd.outputs);
+        assert(time >= conf.init_clock);
+        assert(time < conf.init_clock + conf.outputs);
 
         function = &dataHolder.output_data[type.which_of_type];
-        var = cpd.vars.get_array_var(output_type, type.which_of_type, time - cpd.init_clock);
-        state = time - cpd.init_clock;
+        var = conf.vars.get_array_var(output_type, type.which_of_type, time - conf.init_clock);
+        state = time - conf.init_clock;
         break;
     }
     default: {
@@ -121,7 +121,7 @@ void OutputMaker::generate(EquationHolder& eqHolder, const uint time, const Data
     }
 
     string group_name;
-    if (cpd.verbose) group_name = cpd.vars.get_varname_from_varnum(var);
+    if (conf.verbose) group_name = conf.vars.get_varname_from_varnum(var);
     Polynomial& final_poly = *(new Polynomial(false));
     create_poly_from_function(time, final_poly, *function);
 

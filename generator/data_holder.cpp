@@ -26,7 +26,7 @@
 
 #include "data_holder.h"
 #include "debug.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 using boost::lexical_cast;
 using std::make_pair;
@@ -60,21 +60,21 @@ FuncDataHolder::FuncDataHolder()
 {
     const CipherFile& f = cpd.file;
     sr_feedback_data = to_function_data(f.feedback);
-    if (cpd.init_clock > 0) sr_feedback_data_init = to_function_data(f.feedback_init);
+    if (conf.init_clock > 0) sr_feedback_data_init = to_function_data(f.feedback_init);
     filter_data = to_function_data(f.filter);
-    output_data.assign(cpd.no_ciphers, to_function_data(f.output));
+    output_data.assign(conf.no_ciphers, to_function_data(f.output));
 
-    if (cpd.verbose) {
+    if (conf.verbose) {
         for (uint i = 0; i < cpd.sr_num; i++) {
             cout << "sr" << i << " feedback: " << sr_feedback_data[i] << endl;
-            if (cpd.init_clock > 0) cout << "sr" << i << " feedback_init: " << sr_feedback_data_init[i] << endl;
+            if (conf.init_clock > 0) cout << "sr" << i << " feedback_init: " << sr_feedback_data_init[i] << endl;
         }
         for (uint i = 0; i < cpd.filter_num; i++) cout << "f" << i << ": " << filter_data[i] << endl;
         cout << "output: " << output_data[0] << endl;
     }
 
     calculate_sr_feedback_reversed_s(sr_feedback_data, sr_feedback_data_reversed);
-    if (cpd.init_clock > 0)
+    if (conf.init_clock > 0)
         calculate_sr_feedback_reversed_s(sr_feedback_data_init, sr_feedback_data_reversed_init);
 }
 
@@ -105,7 +105,7 @@ void FuncDataHolder::calculate_sr_feedback_reversed_s(const vector<FunctionData>
             DataElement& d = *changeable.begin()->second;
             d.index = cpd.sr_size[i];
             d.which_of_type = i;
-            cpd.mixed_shifts = true;
+            conf.mixed_shifts = true;
             assign_to = changeable.begin()->first;
         } else {
             map<const uint, DataElement* const>::iterator it = changeable.find(i);
@@ -121,7 +121,7 @@ void FuncDataHolder::calculate_sr_feedback_reversed_s(const vector<FunctionData>
         reversed[assign_to] = tmp;
     }
 
-    if (cpd.mixed_shifts) for (uint i = 0; i < cpd.sr_num; i++) {
+    if (conf.mixed_shifts) for (uint i = 0; i < cpd.sr_num; i++) {
             assert(!reversed[i].functiondata.empty());
 #ifdef DEBUG
             cout << "-------------" << endl <<"normal[" << i << "]  :" << sr_feedback_data[i] << endl;

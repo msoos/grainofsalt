@@ -11,7 +11,7 @@
 //
 #include "mystack.h"
 #include "malloc.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 mpz_t& MonoStack::pop(const bool clear)
 {
@@ -22,7 +22,7 @@ mpz_t& MonoStack::pop(const bool clear)
 
         real_stack.resize(enlarge);
         mpz_t* a = (mpz_t*)malloc(sizeof(mpz_t)*enlarge);
-        mpz_array_init(*a, enlarge, cpd.vars.get_last_noninternal_var()+1);
+        mpz_array_init(*a, enlarge, conf.vars.get_last_noninternal_var()+1);
         for (uint i = 0; i < enlarge; i++)
             real_stack[i] = a + i;
 

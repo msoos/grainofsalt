@@ -11,7 +11,7 @@
 #include "limits.h"
 
 #include "polynomial.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 
 //#define DEBUG
 //#define VERBOSE_DEBUG
@@ -424,7 +424,7 @@ void Polynomial::get_all_vars(vector<uint>& ret) const
 {
     ret.clear();
     mpz_t all_vars;
-    mpz_init2(all_vars, cpd.vars.get_last_noninternal_var()+1);
+    mpz_init2(all_vars, conf.vars.get_last_noninternal_var()+1);
 
     get_all_vars(all_vars);
 
@@ -449,7 +449,7 @@ void Polynomial::get_all_vars(mpz_t& all_vars) const
 uint Polynomial::get_num_vars() const
 {
     mpz_t all_vars;
-    mpz_init2(all_vars, cpd.vars.get_last_noninternal_var()+1);
+    mpz_init2(all_vars, conf.vars.get_last_noninternal_var()+1);
 
     get_all_vars(all_vars);
     uint ret = mpz_popcount(all_vars);

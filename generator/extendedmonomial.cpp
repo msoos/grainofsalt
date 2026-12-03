@@ -23,7 +23,7 @@
 #include <sstream>
 
 #include "extendedmonomial.h"
-#include "cipherdesc.h"
+#include "runconfig.h"
 #include "mystack.h"
 
 using std::make_pair;
@@ -38,7 +38,7 @@ __thread mpz_t ExtendedMonomial::tmp2;
 void ExtendedMonomial::init_temps()
 {
     Monomial::init_temps();
-    mpz_init2(tmp2, cpd.vars.get_last_noninternal_var()+1);
+    mpz_init2(tmp2, conf.vars.get_last_noninternal_var()+1);
 }
 
 void ExtendedMonomial::delete_temps()
@@ -304,12 +304,12 @@ ostream& operator << (ostream& os, const ExtendedMonomial& m)
 
         if (mpz_tstbit(m.positive_vars, var)) {
             num_printed++;
-            os << cpd.vars.get_varname_from_varnum(var);
+            os << conf.vars.get_varname_from_varnum(var);
             if (num_printed < deg) os << "*";
         }
         if (mpz_tstbit(m.inverted_vars, var)) {
             num_printed++;
-            os << "!" << cpd.vars.get_varname_from_varnum(var);
+            os << "!" << conf.vars.get_varname_from_varnum(var);
             if (num_printed < deg) os << "*";
         }
         var++;
