@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # Differential fuzzer: random cipher descriptions + options -> CNF (directly, or ANF via Bosphorus), checked against an independent simulator.
 # usage: fuzz_cnf.py BINARY --cms CRYPTOMINISAT5 [--bosphorus BOSPHORUS] [-j N] [--seed N] [--iters N] [--outdir DIR]
-import argparse, glob, multiprocessing, os, random, shutil, stat, subprocess, sys, traceback
+import argparse, glob, multiprocessing, os, random, re, shutil, stat, subprocess, sys, traceback
 
 sys.setrecursionlimit(100000)
+BAD_INPUT_RATE = 0.15  # runs with one deliberate mistake, that must end in an error
 
 
 class Cipher:
@@ -15,11 +16,12 @@ class Cipher:
         # base-shift reverses feedback backwards in time: forbid index-0 refs (other than the
         # mandatory linear srI-0) and filters in feedback, so the reversal is well-founded
         self.shiftable = r.random() < 0.35
-        self.init_clock = 0 if self.shiftable or r.random() < 0.5 else r.randint(1, 24)
+        self.init_clock = 0 if r.random() < 0.5 else r.randint(1, 24)
         self.lfsr = [r.random() < 0.3 for _ in range(self.nsr)]
+        self.lfsr_init = [r.random() < 0.3 for _ in range(self.nsr)]
         self.filters = [self.rand_func(r, r.randint(1, 4), filt_max=k) for k in range(self.nfilt)]
         self.fb = [self.rand_feedback(r, i) for i in range(self.nsr)]
-        self.fb_init = [self.rand_feedback(r, i, extra=True) for i in range(self.nsr)] if self.init_clock else None
+        self.fb_init = [self.rand_feedback(r, i, init=True) for i in range(self.nsr)] if self.init_clock else None
         self.output = self.rand_func(r, r.randint(1, 6), filt_max=self.nfilt)
         self.fixed = [dict() for _ in range(self.nsr)]  # pos -> None (tweakable) / 0 / 1
         self.ranges = {"tweakable": [], "one_out": [], "zero_out": []}
@@ -57,42 +59,68 @@ class Cipher:
             f.append("x")
         return f
 
-    def rand_feedback(self, r, i, extra=False):
+    def rand_feedback(self, r, i, init=False):
+        """lfsr (lfsr_init during initialisation): linear in the SR's own bits, so it can be linearized"""
         lin = [("sr", i, 0)]
-        if self.lfsr[i] and not extra:
+        if (self.lfsr_init if init else self.lfsr)[i]:
             taps = r.sample(range(1, self.sizes[i]), min(self.sizes[i] - 1, r.randint(1, 4)))
             return [lin] + [[("sr", i, t)] for t in taps]
         rest = self.rand_func(r, r.randint(1, 5), 0 if self.shiftable else self.nfilt, no_zero=self.shiftable)
         rest = [m for m in rest if m == "x" or m != lin]
         return [lin] + rest
 
-    def write(self, path):
-        rng = lambda kind: ", ".join(f"sr{i}-{lo}...{hi}" for i, lo, hi in self.ranges[kind])
-        lin_norm = ", ".join(str(i) for i in range(self.nsr) if self.lfsr[i])
-        out = [f"sr_size = {', '.join(map(str, self.sizes))}",
-               f"filters = {self.nfilt}",
-               f"init_clock = {self.init_clock}",
-               f"linearizable_sr_during_norm = {lin_norm}",
-               f"tweakable = {rng('tweakable')}",
-               f"one_out = {rng('one_out')}",
-               f"zero_out = {rng('zero_out')}"]
+    def text(self, r, defaults=None, override=None):
+        """the cipher file, formatted at random. override: header settings to write instead"""
+        defaults, override = defaults or {}, override or {}
 
-        def put(section, func):
-            out.append(f"[{section}]")
-            out.extend("x" if m == "x" else " ".join(f"sr{j}-{x}" if t == "sr" else f"f{j}" for t, j, x in m)
-                       for m in func)
-        put("output", self.output)
-        for k, func in enumerate(self.filters):
-            put(f"f{k}", func)
+        def positions(kind):
+            return r.choice([", ", ","]).join(f"sr{i}-{lo}" if lo == hi and r.random() < 0.5 else f"sr{i}-{lo}...{hi}"
+                                              for i, lo, hi in self.ranges[kind])
+        lin = lambda flags: ", ".join(str(i) for i in range(self.nsr) if flags[i])
+        header = {"sr_size": r.choice([", ", ","]).join(map(str, self.sizes)), "filters": str(self.nfilt),
+                  "init_clock": str(self.init_clock), "linearizable_sr_during_norm": lin(self.lfsr),
+                  "linearizable_sr_during_init": lin(self.lfsr_init) if self.init_clock else "",
+                  "tweakable": positions("tweakable"), "one_out": positions("one_out"), "zero_out": positions("zero_out")}
+        if r.random() < 0.3:
+            header["label"] = "Fuzzed cipher"
+        header.update(override)
+        lines = []
+
+        def noise():
+            if r.random() < 0.1:
+                lines.append(r.choice(["", "# comment", "  ", "#"]))
+        keys = list(header)
+        r.shuffle(keys)
+        for k in keys:
+            if k not in override and header[k] in ("", "0") and r.random() < 0.5:
+                continue  # the default
+            noise()
+            lines.append(f"{k}{r.choice(['=', ' = ', ' =  '])}{header[k]}{r.choice(['', '', '  # comment'])}")
+        sections = [("output", self.output)] + [(f"f{k}", f) for k, f in enumerate(self.filters)]
         for i in range(self.nsr):
-            put(f"sr{i}.feedback", self.fb[i])
+            sections.append((f"sr{i}.feedback", self.fb[i]))
             if self.fb_init:
-                put(f"sr{i}.feedback_init", self.fb_init[i])
-        with open(path, "w") as f:
-            f.write("\n".join(out) + "\n")
+                sections.append((f"sr{i}.feedback_init", self.fb_init[i]))
+        if defaults:
+            sections.append(("defaults", None))
+        r.shuffle(sections)
+        for name, func in sections:
+            noise()
+            if name == "defaults":
+                lines.append(r.choice(["[defaults]", "[ defaults ]"]))
+                lines.extend(f"{k} = {v}" for k, v in defaults.items())
+                continue
+            lines.append(f"[{name}]")
+            for m in func:
+                noise()
+                elems = [f"sr{j}-{x}" if t == "sr" else f"f{j}" for t, j, x in m] if m != "x" else ["x"]
+                r.shuffle(elems)
+                lines.append(r.choice([" ", "  ", "\t"]).join(elems) + r.choice(["", "", " # comment"]))
+        return "\n".join(lines) + "\n"
 
-    def keystream(self, window, shift, init, nout):
-        """window[i] = bits at positions shift..shift+size-1 of SR i; returns the output bits"""
+    def simulate(self, window, shift, init):
+        """window[i] = bits shift..shift+size-1 of SR i. Returns sr(i, p), bit p of SR i (bits 0..size-1
+        are the state at time 0), and keystream(nout)"""
         memo = {}
 
         def ev(func, t):
@@ -112,6 +140,9 @@ class Cipher:
                 memo[("f", k, t)] = ev(self.filters[k], t)
             return memo[("f", k, t)]
 
+        def fb(i, t):
+            return self.fb_init[i] if t < init else self.fb[i]
+
         def sr(i, p):
             key = ("sr", i, p)
             if key not in memo:
@@ -119,13 +150,12 @@ class Cipher:
                 if shift <= p < shift + n:
                     memo[key] = window[i][p - shift]
                 elif p >= shift + n:
-                    t = p - n
-                    memo[key] = ev(self.fb_init[i] if t < init else self.fb[i], t)
+                    memo[key] = ev(fb(i, p - n), p - n)
                 else:  # fb = sr_i[t] ^ g  =>  sr_i[t] = sr_i[t+n] ^ g
-                    memo[key] = sr(i, p + n) ^ ev(self.fb[i][1:], p)
+                    memo[key] = sr(i, p + n) ^ ev(fb(i, p)[1:], p)
             return memo[key]
 
-        return [ev(self.output, t) for t in range(init, init + nout)]
+        return sr, lambda nout: [ev(self.output, t) for t in range(init, init + nout)]
 
 
 def cnf_vars(path):
@@ -223,19 +253,22 @@ class Encoding:
 
 def check(encs, c, true_win, shift, init, nout, rnd):
     """every encoding is satisfied by the true state; every solution of every encoding is a
-    preimage of the keystream (independent simulator) and a solution of all the other encodings"""
-    true_ks = c.keystream(true_win, shift, init, nout)
+    preimage of the keystream (independent simulator), keeps the fixed bits of the state at
+    time 0, and is a solution of all the other encodings"""
+    true_sr, true_keystream = c.simulate(true_win, shift, init)
+    true_ks = true_keystream(nout)
     found = []
     for e in encs:
         if e.sat_with(true_win) is False:
             raise Failure(f"{e.name}: true state does not satisfy the CNF")
         for win in e.enumerate(true_win, 8, rnd):
+            sr, keystream = c.simulate(win, shift, init)
             if init:
                 for i in range(c.nsr):
-                    for p in c.fixed[i]:
-                        if win[i][p] != true_win[i][p]:
+                    for p, val in c.fixed[i].items():
+                        if sr(i, p) != (true_sr(i, p) if val is None else val):
                             raise Failure(f"{e.name}: model violates fixed bit sr{i}-{p}")
-            if c.keystream(win, shift, init, nout) != true_ks:
+            if keystream(nout) != true_ks:
                 who = "simulators disagree (model == true state)" if win == true_win else "CNF admits a wrong state"
                 raise Failure(f"{e.name}: {who}\nstate {win}\ntrue  {true_win}")
             found.append((e, win))
@@ -314,30 +347,111 @@ def unique_file(outdir, prefix, suffix):
             n += 1
 
 
+def set_opt(args, opt, value):
+    """args with opt set to value (any earlier occurrence removed)"""
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a == opt:
+            skip = True
+        else:
+            out.append(a)
+    return out + [opt, value]
+
+
+def bad_input(rnd, c, args, nout, init, free_bits):
+    """one deliberate mistake in the cipher file or the options: (file text, args, what)"""
+    i = rnd.randrange(c.nsr)
+    size = c.sizes[i]
+    text = lambda **kw: c.text(rnd, **kw)
+    func_headers = lambda t: [k for k, l in enumerate(t.split("\n")) if re.fullmatch(r"\[(output|f\d+|sr\d+\.feedback(_init)?)\]", l)]
+
+    def drop_header(t):
+        lines = t.split("\n")
+        del lines[rnd.choice(func_headers(t))]
+        return "\n".join(lines)
+
+    def empty_section(t):
+        lines = t.split("\n")
+        k = rnd.choice(func_headers(t)) + 1
+        while k < len(lines) and not lines[k].startswith("["):
+            del lines[k]
+        return "\n".join(lines) + "\n"
+
+    def add_to_output(t, line):
+        lines = t.split("\n")
+        lines.insert(lines.index("[output]") + 1, line)
+        return "\n".join(lines)
+
+    mistakes = [
+        ("unknown setting", lambda: (text(override={rnd.choice(["filtres", "sr_sizes", "init"]): "1"}), args)),
+        ("bad sr_size", lambda: (text(override={"sr_size": rnd.choice(["3x", "0", "", "-1", "3,,4", "4 4"])}), args)),
+        ("bad number", lambda: (text(override={rnd.choice(["filters", "init_clock"]): rnd.choice(["x", "1.5", "-1", "1 2"])}), args)),
+        ("duplicate setting", lambda: ("sr_size = 4\n" + text(), args)),
+        ("bad positions", lambda: (text(override={rnd.choice(["tweakable", "one_out", "zero_out"]): rnd.choice(
+            [f"sr{i}-{size}", f"sr{c.nsr}-0", f"sr{i}-2...1", f"sr{i}-0...{size}", f"r{i}-0", f"sr{i}-0..1", f"sr{i}"])}), args)),
+        ("positions clash", lambda: (text(override={"one_out": f"sr{i}-0", "zero_out": f"sr{i}-0...{size - 1}"}), args)),
+        ("bad linearizable SR", lambda: (text(override={rnd.choice(["linearizable_sr_during_norm", "linearizable_sr_during_init"]):
+                                                        rnd.choice([str(c.nsr), "x", "0,"])}), args)),
+        ("missing section", lambda: (drop_header(text()), args)),
+        ("duplicate section", lambda: (text() + "[output]\nsr0-0\n", args)),
+        ("unknown section", lambda: (text() + rnd.choice([f"[sr{c.nsr}.feedback]", f"[f{c.nfilt}]", "[sr0.feedbak]", "[outputs]", "[]"]) + "\nsr0-0\n", args)),
+        ("variable out of range", lambda: (add_to_output(text(), rnd.choice([f"sr{i}-{size}", f"sr{c.nsr}-0", f"f{c.nfilt}", f"sr{i}-0 f{c.nfilt}"])), args)),
+        ("bad variable", lambda: (add_to_output(text(), rnd.choice(["sr0_1", "s0-1", "sr0-", "sr-1", "sr0-1x", "x sr0-1", "sr0-0 x", "f", "fx", "+"])), args)),
+        ("empty section", lambda: (empty_section(text()), args)),
+        ("bad default", lambda: (text(defaults=dict([rnd.choice([("init", "maybe"), ("init", "1"), ("outputs", "0"), ("outputs", "x"),
+                                                                 ("help_bits", "-2"), ("karnaugh", ""), ("colour", "1")])])), args)),
+        ("bad option", lambda: (text(), set_opt(args, *rnd.choice([
+            ("--outputs", "0"), ("--outputs", "1x"), ("--outputs", "-3"), ("--init", "maybe"), ("--format", "xyz"),
+            ("--xorcut", rnd.choice(["0", "1", "2"])), ("--karnaugh", rnd.choice(["32", "40", "64"])),
+            ("--seed", "x"), ("--num", "-1")])))),
+        ("too many help bits", lambda: (text(), set_opt(args, "--probBits", str(free_bits + rnd.randint(1, 5))))),
+        ("bad base shift", lambda: (text(), set_opt(args, "--base-shift", ",".join(rnd.choice([
+            [str(init + nout + rnd.randint(0, 3))] * c.nsr, ["0"] * (c.nsr + 1), ["1x"] * c.nsr]))))),
+    ]
+    if c.init_clock == 0:
+        mistakes.append(("feedback_init without init", lambda: (text() + f"[sr{i}.feedback_init]\nsr{i}-0\n", args)))
+    what, make = rnd.choice(mistakes)
+    t, a = make()
+    return t, a, what
+
+
 def run_one(binary, rnd, stem, ctx, bosphorus):
     """stem: unique path prefix; every file of this run starts with it"""
     c = Cipher(rnd)
-    c.write(stem + ".cipher")
-
     init = c.init_clock
-    args = ["--crypto", stem + ".cipher", "--num", "2", "--seed", str(rnd.randrange(1 << 30)), "--outname", stem]
-    if init and rnd.random() < 0.3:
-        args += ["--init", "no"]
+    use_init = not (init and rnd.random() < 0.3)
+    if not use_init:
         init = 0
     total = sum(c.sizes)
     nout = rnd.randint(max(1, total // 2), 2 * total + 4)
-    args += ["--outputs", str(nout)]
+    free_bits = total - (sum(len(f) for f in c.fixed) if init else 0)
+    args = ["--crypto", stem + ".cipher", "--num", "2", "--seed", str(rnd.randrange(1 << 30)), "--outname", stem]
+    defaults = {}
+
+    def setting(opt, key, value, decoy):
+        """on the command line, in [defaults], or both: then the file has a decoy and the command line must win"""
+        how = rnd.choice(["cli", "cli", "file", "both"])
+        if how != "file":
+            args.extend([opt, value])
+        if how != "cli":
+            defaults[key] = value if how == "file" else decoy
+    # a smaller decoy: if it were used, the CNF would admit states that give a different keystream
+    setting("--outputs", "outputs", str(nout), str(max(1, nout // 2)))
+    if c.init_clock and (not use_init or rnd.random() < 0.3):
+        setting("--init", "init", "yes" if use_init else "no", "no" if use_init else "yes")
     shift = 0
-    if c.shiftable and init == 0 and rnd.random() < 0.7 and nout > 1:
-        shift = rnd.randint(1, nout - 1)
+    # the generator refuses to shift an SR with tweakable bits during initialisation
+    if c.shiftable and rnd.random() < 0.7 and init + nout > 1 and not (init and c.ranges["tweakable"]):
+        shift = rnd.randint(1, init + nout - 1)
         args += ["--base-shift", ",".join([str(shift)] * c.nsr)]
     if rnd.random() < 0.5:
-        args += ["--karnaugh", str(rnd.randint(2, 8))]
+        setting("--karnaugh", "karnaugh", str(rnd.randint(2, 8)), str(rnd.randint(0, 8)))
     if rnd.random() < 0.4:
         args += ["--xorcut", str(rnd.randint(3, 10))]
-    free_bits = total - (sum(len(f) for f in c.fixed) if init else 0)
     if rnd.random() < 0.2 and free_bits > 0:
-        args += ["--probBits", str(rnd.randint(1, min(3, free_bits)))]
+        setting("--probBits", "help_bits", str(rnd.randint(1, min(3, free_bits))), "0")
     for flag, p in [("--noextmonomials", .3), ("--nopropagate", .3), ("--linearize", .3),
                     ("--permutateVars", .3), ("--permutateClauses", .3), ("--xorclauses", .3)]:
         if rnd.random() < p:
@@ -345,6 +459,22 @@ def run_one(binary, rnd, stem, ctx, bosphorus):
     fmt = rnd.choice(["both", "both", "anf"]) if bosphorus else rnd.choice(["cnf", "cnf", "both"])
     args += ["--format", fmt]
 
+    if rnd.random() < BAD_INPUT_RATE:
+        text, args, what = bad_input(rnd, c, args, nout, init, free_bits)
+        open(stem + ".cipher", "w").write(text)
+        cmd = [binary] + args
+        ctx["cmds"].append(cmd)
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=ctx["timeout"])
+        except subprocess.TimeoutExpired:
+            raise Failure(f"bad input ({what}): timeout instead of an error")
+        if res.returncode <= 0:
+            how = "accepted" if res.returncode == 0 else f"killed by signal {-res.returncode}"
+            raise Failure(f"bad input ({what}): {how} instead of an error\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
+        ctx["bad"] += 1
+        return 0
+
+    open(stem + ".cipher", "w").write(c.text(rnd, defaults))
     cmd = [binary] + args
     ctx["cmds"].append(cmd)
     try:
@@ -410,13 +540,14 @@ def compare_wasm(ctx, stem, args):
 
 
 def worker(a, w, results):
-    nfail = ncnf = 0
+    nfail = ncnf = nbad = 0
     for it in range(w, a.iters, a.j):
         rnd = random.Random(a.seed * 1000003 + it)
         stem = unique_file(a.outdir, "fuzz", ".txt")[:-4]
-        ctx = {"cmds": [], "timeout": a.timeout, "cms": a.cms, "stem": stem, "nquery": 0, "wasm": a.wasm}
+        ctx = {"cmds": [], "timeout": a.timeout, "cms": a.cms, "stem": stem, "nquery": 0, "wasm": a.wasm, "bad": 0}
         try:
             ncnf += run_one(a.binary, rnd, stem, ctx, a.bosphorus)
+            nbad += ctx["bad"]
             shutil.rmtree(stem + ".wasm", ignore_errors=True)
             for f in glob.glob(glob.escape(stem) + "-*") + [stem + ".txt", stem + ".cipher"]:
                 os.unlink(f)
@@ -426,7 +557,7 @@ def worker(a, w, results):
             repro = "".join(" ".join(c) + "\n" for c in ctx["cmds"])
             open(stem + ".txt", "w").write(f"seed {a.seed} iteration {it}\n{msg}\n\n{repro}")
             print(f"FAIL {stem}.txt: {msg.splitlines()[0]}", flush=True)
-    results.put((ncnf, nfail))
+    results.put((ncnf, nbad, nfail))
 
 
 def physical_cores():
@@ -469,8 +600,8 @@ def main():
     totals = [results.get() for _ in procs]
     for p in procs:
         p.join()
-    ncnf, nfail = sum(t[0] for t in totals), sum(t[1] for t in totals)
-    print(f"seed={a.seed}: {a.iters} ciphers on {a.j} workers, {ncnf} CNFs checked, {nfail} failures")
+    ncnf, nbad, nfail = (sum(t[k] for t in totals) for k in range(3))
+    print(f"seed={a.seed}: {a.iters} ciphers on {a.j} workers, {ncnf} CNFs checked, {nbad} bad inputs rejected, {nfail} failures")
     sys.exit(nfail != 0)
 
 
