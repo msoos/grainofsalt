@@ -77,7 +77,7 @@ void myflag(const char* name, int& var, const char* hhelp) {
 int main(int argc, char *argv[])
 {
     string crypto, init_opt, base_shift, format, outname;
-    int outputs = 0, num = 1;
+    uint outputs = 0, num = 1;
     uint karnaugh = 0, xorcut = 7, prob_bits = 0, seed = 0;
     int noextmonomials = 0, xorclauses = 0, debug = 0, stats = 0, verbose = 0, linearize = 0;
     int permutate_vars = 0, permutate_clauses = 0, nopropagate = 0;
@@ -86,7 +86,7 @@ int main(int argc, char *argv[])
     add_arg("--crypto", crypto, "the cipher to simulate: a .cipher description file");
     add_arg("--outputs", outputs, "set number of output bits produced. Default is the cipher file's [defaults] outputs");
     add_arg("--karnaugh", karnaugh, "set number of monomials after which karnaugh-table is not used (for pure XOR-s it is never used). Default is the cipher file's [defaults] karnaugh, or 0, i.e. karnaugh is not used");
-    add_arg("--xorcut", xorcut, "set maximum length after which the XOR is cut into at least 2 pieces. Default is 7");
+    add_arg("--xorcut", xorcut, "set maximum length after which the XOR is cut into at least 2 pieces, 3 to 16. Default is 7");
     myflag("--noextmonomials", noextmonomials, "if set, extended monomials will not be used");
     add_arg("--init", init_opt, "possible values: yes/no. Controls whether the initialisation phase of the ciphers are activated. Default is the cipher file's [defaults] init, or yes");
     add_arg("--base-shift", base_shift, "Controls the base shifting. Can only be used to control the reference state variables");
@@ -150,11 +150,19 @@ int main(int argc, char *argv[])
         cout << "Number of outputs set to " << cpd.outputs << endl;
 
         cpd.max_karnaugh_table = program.is_used("--karnaugh") ? karnaugh : cpd.file.default_karnaugh.value_or(0);
+        if (cpd.max_karnaugh_table > 16) {
+            cout << "Karnaugh limit " << cpd.max_karnaugh_table << " is too large: at most 16 (its table has 2^N rows)" << endl;
+            return 1;
+        }
         cout << "Cut-off for karnaugh-table optimisation: " << cpd.max_karnaugh_table << endl;
 
         cpd.noExtendedMonomial = noextmonomials;
         cout << (noextmonomials ? "Extended monomials not used" : "Extended monomials used") << endl;
 
+        if (xorcut < 3 || xorcut > 16) {
+            cout << "--xorcut must be between 3 and 16 (a cut XOR of N variables needs 2^(N-1) clauses)" << endl;
+            return 1;
+        }
         cpd.xor_cut_len = xorcut;
         cout << "xor-cut set at:" << cpd.xor_cut_len << endl;
 

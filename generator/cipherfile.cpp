@@ -38,6 +38,7 @@ vector<string> split(const string& s, const char sep)
     std::stringstream ss(s);
     string item;
     while (std::getline(ss, item, sep)) out.push_back(trim(item));
+    if (!s.empty() && s.back() == sep) out.push_back("");  // getline drops a trailing empty item
     return out;
 }
 

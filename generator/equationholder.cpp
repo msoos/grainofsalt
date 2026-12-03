@@ -252,6 +252,8 @@ list<Equation>::iterator EquationHolder::findEquationByState(const DataElement& 
 list<Equation>::iterator EquationHolder::eliminate(list<Equation>::iterator it, const DataElementRange& eliminate_type, uint& num_replaced, const bool delete_eq)
 {
     if (it->tautology()) return free_and_erase(it);
+    // a constant left side (its variable was substituted, e.g. by a fixed bit) defines no variable
+    if (!it->left.is_mono()) return ++it;
 
     for (list<Equation>::iterator it2 = equations.begin(); it2 != equations.end(); it2++) {
         if (it == it2) continue;
