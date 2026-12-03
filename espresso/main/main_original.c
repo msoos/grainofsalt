@@ -13,6 +13,11 @@
 static FILE *last_fp;
 static int input_type = FD_type;
 
+/* Apple clang rejects implicit declarations in any C standard */
+int getPLA(), init_runtime(), runtime(), usage(), backward_compatibility_hack(),
+    delete_arg(), disassemble_fsm();
+bool check_arg();
+
 
 main(argc, argv)
 int argc;

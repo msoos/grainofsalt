@@ -14,6 +14,9 @@
 static FILE *last_fp;
 static int input_type = FD_type;
 
+/* Apple clang rejects implicit declarations in any C standard */
+int getPLA(), init_runtime();
+
 void minimise_karnaugh(int no_inputs, int no_outputs, int** input, int** output, int* no_lines, bool onlymerge)
 {
 	int i, j, first, last, strategy, out_type, option;
