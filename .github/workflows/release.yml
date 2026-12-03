@@ -1,0 +1,117 @@
+name: release
+
+# A tag push publishes a release named after the tag, with its annotation as the notes;
+# workflow_dispatch only builds and tests the packages.
+on:
+  push:
+    tags: ['*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,     name: linux-x86_64 }
+          - { os: ubuntu-24.04-arm,  name: linux-arm64 }
+          - { os: macos-latest,      name: macos-arm64 }
+          - { os: macos-15-intel,    name: macos-x86_64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      # Homebrew's libgmp.a targets the runner's macOS: the linker warns, but GMP needs nothing newer
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libboost-dev libgmp-dev cryptominisat
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake boost gmp cryptominisat
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DSTATIC=ON -DMY_BUILD_TYPE=Release
+          cmake --build build -j$(getconf _NPROCESSORS_ONLN)
+          strip build/grainofsalt
+
+      - name: Check the binary is self-contained
+        run: |
+          bin=build/grainofsalt
+          if [ "$RUNNER_OS" = Linux ]; then
+            file $bin
+            file $bin | grep -q 'statically linked'
+          else
+            otool -L $bin
+            ! otool -L $bin | tail -n +2 | grep -vE '^[[:space:]]+/(usr/lib|System)/'
+          fi
+
+      - name: Check the version
+        run: |
+          build/grainofsalt --version
+          version=$(build/grainofsalt --version | sed -n 's/^Grain of Salt //p')
+          echo "VERSION=$version" >> $GITHUB_ENV
+          build/grainofsalt --version | grep -q "SHA1: $GITHUB_SHA"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match the version $version in CMakeLists.txt"
+            exit 1
+          fi
+
+      - name: Test
+        run: tests/run_tests.sh build/grainofsalt
+
+      - name: Package
+        run: |
+          dir=grainofsalt-$VERSION-${{ matrix.name }}
+          mkdir -p $dir/ciphers dist
+          cp build/grainofsalt $dir/
+          cp ciphers/*.cipher $dir/ciphers/
+          cp README.md COPYING LICENSE-GPL LICENSE-MIT $dir/
+          tar czf dist/$dir.tar.gz $dir
+
+      - name: Test the package
+        run: |
+          mkdir unpacked && cd unpacked
+          tar xzf ../dist/*.tar.gz
+          cd grainofsalt-*
+          ./grainofsalt --crypto ciphers/trivium.cipher --num 2 --outname t
+          test -s t-1.cnf && test -s t-2.output
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      # checkout can turn an annotated tag into a lightweight one, which loses the notes
+      - run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && sha256sum *.tar.gz > SHA256SUMS && cd ..
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+              --title "Grain of Salt $GITHUB_REF_NAME" --notes-from-tag
+          fi

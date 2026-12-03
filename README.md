@@ -12,41 +12,35 @@ The tool is described in the paper *Grain of Salt — An Automated Way to Test
 Stream Ciphers through SAT Solvers* (Mate Soos, Tools'10), available in
 [`Decription-Tools-2010/`](Decription-Tools-2010/GrainofSalt-desc-1.0.pdf).
 
-## Building
+## Getting it
 
-Dependencies: a C++20 compiler, CMake ≥ 3.10, the Boost headers and GMP.
+The easiest way to try Grain of Salt is the **online interface** at
+[www.msoos.org/grainofsalt](https://www.msoos.org/grainofsalt/). It generates
+the CNF of a cipher in your browser and solves it with CryptoMiniSat to
+recover the internal state, with no installation needed.
 
-```sh
-# Debian/Ubuntu
-sudo apt-get install build-essential cmake libboost-dev libgmp-dev
-# Arch
-sudo pacman -S base-devel cmake boost gmp
-# Fedora
-sudo dnf install gcc-c++ cmake boost-devel gmp-devel
-```
-
-```sh
-mkdir build && cd build
-cmake ..
-make -j$(nproc)
-```
-
-For the browser, build with [Emscripten](https://emscripten.org) (GMP must be
-built for it too); this gives `grainofsalt.js` and `grainofsalt.wasm`:
+For command-line use, download the **statically linked binary** for Linux
+(x86_64, arm64) or macOS (arm64, x86_64) from the
+[releases page](https://github.com/msoos/grainofsalt/releases/latest). It
+needs no libraries, and the archive includes the cipher descriptions in
+`ciphers/`:
 
 ```sh
-mkdir build-wasm && cd build-wasm
-emcmake cmake ..
-make -j$(nproc)
+tar xzf grainofsalt-*-linux-x86_64.tar.gz
+cd grainofsalt-*-linux-x86_64
+./grainofsalt --version
 ```
 
-`tests/wasm_vs_native.sh build/grainofsalt build-wasm/grainofsalt.js` checks
-that both builds write identical files (it needs `node`).
+On macOS, a binary downloaded with a browser is quarantined. Run
+`xattr -d com.apple.quarantine grainofsalt` once to allow it to run.
+
+You only need to build from source if you want to change the code
+(see [Building from source](#building-from-source)).
 
 ## Usage
 
 ```sh
-./grainofsalt --crypto ../ciphers/grain.cipher --probBits 70 --num 100
+./grainofsalt --crypto ciphers/grain.cipher --probBits 70 --num 100
 ```
 
 This writes 100 CNFs to `satfiles/`, each encoding Grain with a random
@@ -108,9 +102,9 @@ ganak X.cnf          # exact
 approxmc X.cnf       # within a factor 1+epsilon (default 0.8) with probability 1-delta (default 0.2)
 ```
 
-## In the browser
+## The web page
 
-`html/` is a web page that generates the CNF of a cipher with the WebAssembly
+The [online interface](https://www.msoos.org/grainofsalt/) is in `html/`: a web page that generates the CNF of a cipher with the WebAssembly
 build of Grain of Salt and solves it with CryptoMiniSat's, recovering the
 internal state. `./build_emscripten.sh` builds it all into `html/` (it needs
 emsdk in `$EMSDK`, default `../emsdk`, and `cryptominisat5.js/.wasm` in
@@ -193,6 +187,39 @@ passing run deletes its files, a failing one keeps them together with a
 ```sh
 tests/fuzz_cnf.py build/grainofsalt --cms path/to/cryptominisat5 --iters 2000 [--bosphorus PATH]
 ```
+
+## Building from source
+
+Dependencies: a C++20 compiler, CMake ≥ 3.10, the Boost headers and GMP.
+
+```sh
+# Debian/Ubuntu
+sudo apt-get install build-essential cmake libboost-dev libgmp-dev
+# Arch
+sudo pacman -S base-devel cmake boost gmp
+# Fedora
+sudo dnf install gcc-c++ cmake boost-devel gmp-devel
+```
+
+```sh
+cmake -S . -B build
+cmake --build build -j$(nproc)
+```
+
+`-DSTATIC=ON` links a self-contained binary, as in the releases (on macOS
+only GMP is linked statically, since macOS has no static C library).
+
+For the browser, build with [Emscripten](https://emscripten.org) (GMP must be
+built for it too); this gives `grainofsalt.js` and `grainofsalt.wasm`:
+
+```sh
+mkdir build-wasm && cd build-wasm
+emcmake cmake ..
+make -j$(nproc)
+```
+
+`tests/wasm_vs_native.sh build/grainofsalt build-wasm/grainofsalt.js` checks
+that both builds write identical files (it needs `node`).
 
 ## License
 
