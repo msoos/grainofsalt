@@ -1,0 +1,4 @@
+#include "GitSHA1.h"
+
+const char* get_version_sha1() { return "@GIT_SHA1@"; }
+const char* get_version_tag() { return "@PROJECT_VERSION@"; }

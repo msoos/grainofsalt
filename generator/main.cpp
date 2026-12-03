@@ -35,6 +35,7 @@
 #include "equationstosat.h"
 #include "time.h"
 #include "solverattrib.h"
+#include "GitSHA1.h"
 
 using std::cout;
 using std::endl;
@@ -59,7 +60,7 @@ template<class T> static T parse_opt(const std::string& s) {
     }
 }
 
-argparse::ArgumentParser program("grainofsalt", "", argparse::default_arguments::help);
+argparse::ArgumentParser program("grainofsalt", get_version_tag(), argparse::default_arguments::help);
 
 template<typename T>
 void add_arg(const char* name, T& var, const char* hhelp) {
@@ -104,6 +105,15 @@ int main(int argc, char *argv[])
     myflag("--permutateVars", permutate_vars, "If set, variables will be permutated in the generated CNF");
     myflag("--permutateClauses", permutate_clauses, "If set, clauses will be permutated in teh generated CNF(s)");
     myflag("--nopropagate", nopropagate, "If set, facts will not be propagated at the ANF level. Expect slower solving.");
+
+    program.add_argument("--version")
+        .action([](const auto&) {
+            cout << "Grain of Salt " << get_version_tag() << endl
+                 << "SHA1: " << get_version_sha1() << endl;
+            exit(EXIT_SUCCESS);
+        })
+        .flag()
+        .help("Print the version and the git hash it was built from, then exit");
 
     for (int i = 0; i < argc; i++) {
         conf.commandlineParams += string(argv[i]);

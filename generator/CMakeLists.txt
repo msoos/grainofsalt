@@ -1,8 +1,12 @@
-include_directories(${grainofsalt_SOURCE_DIR}/generator/MTRand)
+include_directories(${grainofsalt_SOURCE_DIR}/generator/MTRand ${CMAKE_CURRENT_SOURCE_DIR})
 
 link_directories(${grainofsalt_BINARY_DIR}/espresso)
 
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/GitSHA1.cpp.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/GitSHA1.cpp" @ONLY)
+
 add_executable(grainofsalt
+	${CMAKE_CURRENT_BINARY_DIR}/GitSHA1.cpp
 	cipher.cpp
 	cipherdesc.cpp
 	runconfig.cpp
