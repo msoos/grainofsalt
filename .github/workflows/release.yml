@@ -82,7 +82,7 @@ jobs:
           ./grainofsalt --crypto ciphers/trivium.cipher --num 2 --outname t
           test -s t-1.cnf && test -s t-2.output
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: dist/*.tar.gz
@@ -99,7 +99,7 @@ jobs:
       # checkout can turn an annotated tag into a lightweight one, which loses the notes
       - run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

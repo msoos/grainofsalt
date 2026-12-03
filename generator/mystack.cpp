@@ -10,7 +10,7 @@
 //
 //
 #include "mystack.h"
-#include "malloc.h"
+#include <cstdlib>
 #include "runconfig.h"
 
 mpz_t& MonoStack::pop(const bool clear)
