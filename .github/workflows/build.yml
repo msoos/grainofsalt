@@ -26,10 +26,9 @@ jobs:
           sudo apt-get install -y cmake libboost-dev libgmp-dev cryptominisat
 
       - name: Build
-        working-directory: build
         run: |
-          cmake ..
-          make -j$(nproc)
+          cmake -S . -B build
+          cmake --build build -j$(nproc)
 
       - name: Test
         run: tests/run_tests.sh
