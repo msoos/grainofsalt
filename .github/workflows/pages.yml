@@ -1,0 +1,102 @@
+name: pages
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EMSDK_VERSION: 5.0.2
+  GMP_VERSION: 6.3.0
+  GMP_SHA256: a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
+  CMS_TAG: release/v5.20.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set paths
+        run: |
+          echo "EMSDK=$HOME/wasm-deps/emsdk" >> $GITHUB_ENV
+          echo "CMS_HTML=$HOME/wasm-deps/cms" >> $GITHUB_ENV
+
+      - uses: actions/cache@v6
+        id: deps
+        with:
+          path: ~/wasm-deps
+          key: wasm-deps-${{ hashFiles('.github/workflows/pages.yml') }}
+
+      - name: Install Emscripten
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch $EMSDK_VERSION https://github.com/emscripten-core/emsdk $EMSDK
+          $EMSDK/emsdk install $EMSDK_VERSION
+          $EMSDK/emsdk activate $EMSDK_VERSION
+
+      - name: Build GMP into the Emscripten sysroot
+        if: steps.deps.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          source $EMSDK/emsdk_env.sh
+          curl -fsSL --retry 5 -o gmp.tar.xz https://ftpmirror.gnu.org/gnu/gmp/gmp-$GMP_VERSION.tar.xz
+          echo "$GMP_SHA256  gmp.tar.xz" | sha256sum -c
+          tar xf gmp.tar.xz
+          cd gmp-$GMP_VERSION
+          CC_FOR_BUILD=gcc emconfigure ./configure --host=none --disable-assembly \
+            --disable-shared --enable-cxx --prefix="$(em-config CACHE)/sysroot"
+          emmake make -j$(nproc)
+          emmake make install
+
+      - name: Build CryptoMiniSat
+        if: steps.deps.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          source $EMSDK/emsdk_env.sh
+          git clone --depth 1 --branch $CMS_TAG https://github.com/msoos/cryptominisat
+          emcmake cmake -S cryptominisat -B cms-build -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTING=OFF -DNOZLIB=ON
+          cmake --build cms-build -j$(nproc) --target cryptominisat5-bin
+          mkdir -p $CMS_HTML
+          cp cms-build/cryptominisat5.js cms-build/cryptominisat5.wasm $CMS_HTML/
+
+      - name: Build the page
+        run: ./build_emscripten.sh
+
+      - name: Test
+        run: npm test
+        working-directory: html
+
+      - name: Collect the site
+        run: |
+          mkdir site
+          cp html/*.js html/*.wasm html/index.html html/version.txt site/
+          ls -l site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

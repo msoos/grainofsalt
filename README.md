@@ -109,7 +109,8 @@ build of Grain of Salt and solves it with CryptoMiniSat's, recovering the
 internal state. `./build_emscripten.sh` builds it all into `html/` (it needs
 emsdk in `$EMSDK`, default `../emsdk`, and `cryptominisat5.js/.wasm` in
 `$CMS_HTML`, default `../sat_solvers/cryptominisat/html`); then serve it, or
-upload it with `html/rsync.sh`:
+upload it with `html/rsync.sh`. Every push to `master` also deploys it to
+[GitHub Pages](https://msoos.github.io/grainofsalt/):
 
 ```sh
 ./build_emscripten.sh
