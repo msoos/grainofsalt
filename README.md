@@ -15,7 +15,7 @@ Stream Ciphers through SAT Solvers* (Mate Soos, Tools'10), available in
 ## Getting it
 
 The easiest way to try Grain of Salt is the **online interface** at
-[www.msoos.org/grainofsalt](https://www.msoos.org/grainofsalt/). It generates
+[msoos.github.io/grainofsalt](https://msoos.github.io/grainofsalt/). It generates
 the CNF of a cipher in your browser and solves it with CryptoMiniSat to
 recover the internal state, with no installation needed.
 
@@ -104,19 +104,20 @@ approxmc X.cnf       # within a factor 1+epsilon (default 0.8) with probability 
 
 ## The web page
 
-The [online interface](https://www.msoos.org/grainofsalt/) is in `html/`: a web page that generates the CNF of a cipher with the WebAssembly
+The [online interface](https://msoos.github.io/grainofsalt/) is in `html/`: a web page that generates the CNF of a cipher with the WebAssembly
 build of Grain of Salt and solves it with CryptoMiniSat's, recovering the
 internal state. `./build_emscripten.sh` builds it all into `html/` (it needs
 emsdk in `$EMSDK`, default `../emsdk`, and `cryptominisat5.js/.wasm` in
 `$CMS_HTML`, default `../sat_solvers/cryptominisat/html`); then serve it, or
-upload it with `html/rsync.sh`. Every push to `master` also deploys it to
-[GitHub Pages](https://msoos.github.io/grainofsalt/):
+upload it with `html/rsync.sh`:
 
 ```sh
 ./build_emscripten.sh
 cd html && npm test             # tests the page's logic and both wasm tools
 python3 -m http.server          # http://localhost:8000
 ```
+
+Every push to `master` tests the page and deploys it to GitHub Pages.
 
 ## Describing a cipher
 
